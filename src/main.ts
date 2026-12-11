@@ -1,6 +1,8 @@
 import './style.css';
+import { hexToRgb } from './color';
 import { frameSeconds } from './loop';
 import { fitBuffer } from './view';
+import { buildShades, renderWater } from './water';
 
 const canvasElement = document.querySelector<HTMLCanvasElement>('#pond');
 if (!canvasElement) throw new Error('Missing <canvas id="pond"> in index.html');
@@ -10,9 +12,19 @@ if (!context) throw new Error('This browser cannot draw on a 2D canvas');
 const canvas: HTMLCanvasElement = canvasElement;
 const ctx: CanvasRenderingContext2D = context;
 
+const shades = buildShades({
+  deep: hexToRgb('#123f31'),
+  shallow: hexToRgb('#2e9a6e'),
+  light: hexToRgb('#9ff0c6'),
+});
+
+// Visitors who ask for less motion get a still pond.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 /** Seconds the pond has been running, not counting time in a background tab. */
 let elapsed = 0;
 let lastFrameMs = performance.now();
+let image = ctx.createImageData(1, 1);
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -25,28 +37,17 @@ function resize(): void {
 
   // Changing the canvas size resets the context, so set this every time.
   ctx.imageSmoothingEnabled = false;
+  // One pixel buffer per size, reused every frame.
+  image = ctx.createImageData(size.width, size.height);
 }
 
 function draw(): void {
-  const { width, height } = canvas;
-
-  ctx.fillStyle = '#1f5f4a';
-  ctx.fillRect(0, 0, width, height);
-
-  // Placeholder until the water PR: one ripple that grows and fades,
-  // to show the loop is running and the pixels are crisp.
-  const progress = (elapsed % 3) / 3;
-  ctx.globalAlpha = 1 - progress;
-  ctx.strokeStyle = '#bfe8d4';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(Math.floor(width / 2) + 0.5, Math.floor(height / 2) + 0.5, 4 + progress * 30, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  renderWater(image.data, image.width, image.height, elapsed, shades);
+  ctx.putImageData(image, 0, 0);
 }
 
 function frame(nowMs: number): void {
-  elapsed += frameSeconds(lastFrameMs, nowMs);
+  if (!reducedMotion.matches) elapsed += frameSeconds(lastFrameMs, nowMs);
   lastFrameMs = nowMs;
   draw();
   requestAnimationFrame(frame);

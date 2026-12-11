@@ -25,6 +25,17 @@ reviews:
         Pure logic. Must not touch the DOM or call performance.now() itself;
         timestamps are passed in so tests are exact. Every exported function
         needs a doc comment and tests in tests/loop.test.ts.
+    - path: "src/water.ts"
+      instructions: >-
+        Pure logic. Must not touch the DOM or canvas; it writes into a pixel
+        array passed in. renderWater runs every frame for every pixel, so it
+        must not allocate. Every exported function needs a doc comment and
+        tests in tests/water.test.ts.
+    - path: "src/color.ts"
+      instructions: >-
+        Pure logic. hexToRgb throws only because palettes are constants in the
+        code; colours typed by visitors will need a parser that returns an
+        error instead. Tests in tests/color.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic
