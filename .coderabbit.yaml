@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: "Explain the why behind each suggestion. The author is learning, so keep it clear and concrete."
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/*.png"
+    - "!**/*.svg"
+    - "!dist/**"
+  path_instructions:
+    - path: "src/view.ts"
+      instructions: >-
+        Pure logic. Must not touch the DOM, window or canvas. Every exported
+        function needs a doc comment and tests in tests/view.test.ts. Buffer
+        sizes must stay whole numbers and must never be zero or negative.
+    - path: "src/loop.ts"
+      instructions: >-
+        Pure logic. Must not touch the DOM or call performance.now() itself;
+        timestamps are passed in so tests are exact. Every exported function
+        needs a doc comment and tests in tests/loop.test.ts.
+    - path: "src/main.ts"
+      instructions: >-
+        The only file that touches the DOM and canvas. Keep simulation logic
+        out of it; it belongs in pure modules under src/ with tests. Check that
+        anything per-frame avoids creating garbage where it's easy to avoid.
+    - path: "tests/**"
+      instructions: >-
+        Vitest. Compare floats with toBeCloseTo, never toBe. Randomness and time
+        must be passed in, never real Math.random or Date.
+    - path: ".github/workflows/**"
+      instructions: >-
+        The job must stay named "test", because branch protection requires that
+        check. Node version must match "engines" in package.json.
+
+chat:
+  auto_reply: true
