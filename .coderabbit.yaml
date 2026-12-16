@@ -36,6 +36,21 @@ reviews:
         Pure logic. hexToRgb throws only because palettes are constants in the
         code; colours typed by visitors will need a parser that returns an
         error instead. Tests in tests/color.test.ts.
+    - path: "src/koi.ts"
+      instructions: >-
+        Pure logic. Must not touch the DOM or canvas, or call Math.random
+        itself; randomness is passed in. steerKoi runs for every koi every
+        frame, so it changes koi in place and must not allocate. Every exported
+        function needs a doc comment and tests in tests/koi.test.ts.
+    - path: "src/paint.ts"
+      instructions: >-
+        Pure logic that writes into pixel arrays passed in. Runs every frame,
+        so no closures or arrays created per call. Must clip at buffer edges.
+        Tests in tests/paint.test.ts.
+    - path: "src/random.ts"
+      instructions: >-
+        Seeded generator for tests and layouts, never for secrets. Tests in
+        tests/random.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

@@ -1,6 +1,8 @@
 import './style.css';
 import { hexToRgb } from './color';
+import { createKoi, steerKoi, type Bounds, type Koi } from './koi';
 import { frameSeconds } from './loop';
+import { applyShadow, markKoiShadow, paintKoi, type KoiColours } from './paint';
 import { fitBuffer } from './view';
 import { buildShades, renderWater } from './water';
 
@@ -12,11 +14,19 @@ if (!context) throw new Error('This browser cannot draw on a 2D canvas');
 const canvas: HTMLCanvasElement = canvasElement;
 const ctx: CanvasRenderingContext2D = context;
 
+const KOI_COUNT = 13;
+
 const shades = buildShades({
   deep: hexToRgb('#123f31'),
   shallow: hexToRgb('#2e9a6e'),
   light: hexToRgb('#9ff0c6'),
 });
+
+// One colour for every koi until the koi-families PR adds patterns.
+const koiColours: KoiColours = {
+  body: hexToRgb('#f3ede1'),
+  fins: hexToRgb('#d9d2c3'),
+};
 
 // Visitors who ask for less motion get a still pond.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +35,9 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let elapsed = 0;
 let lastFrameMs = performance.now();
 let image = ctx.createImageData(1, 1);
+let shadowMask = new Uint8Array(1);
+const bounds: Bounds = { width: 1, height: 1 };
+const school: Koi[] = [];
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -37,17 +50,33 @@ function resize(): void {
 
   // Changing the canvas size resets the context, so set this every time.
   ctx.imageSmoothingEnabled = false;
-  // One pixel buffer per size, reused every frame.
+  // One pixel buffer and shadow mask per size, reused every frame.
   image = ctx.createImageData(size.width, size.height);
+  shadowMask = new Uint8Array(size.width * size.height);
+  // Koi outside a smaller pond swim back in on their own.
+  bounds.width = size.width;
+  bounds.height = size.height;
+}
+
+function update(seconds: number): void {
+  for (const koi of school) steerKoi(koi, school, bounds, Math.random, seconds);
 }
 
 function draw(): void {
-  renderWater(image.data, image.width, image.height, elapsed, shades);
+  const { data, width, height } = image;
+  renderWater(data, width, height, elapsed, shades);
+  for (const koi of school) markKoiShadow(shadowMask, width, height, koi);
+  applyShadow(data, shadowMask);
+  for (const koi of school) paintKoi(data, width, height, koi, koiColours);
   ctx.putImageData(image, 0, 0);
 }
 
 function frame(nowMs: number): void {
-  if (!reducedMotion.matches) elapsed += frameSeconds(lastFrameMs, nowMs);
+  if (!reducedMotion.matches) {
+    const seconds = frameSeconds(lastFrameMs, nowMs);
+    elapsed += seconds;
+    update(seconds);
+  }
   lastFrameMs = nowMs;
   draw();
   requestAnimationFrame(frame);
@@ -60,4 +89,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 resize();
+for (let i = 0; i < KOI_COUNT; i++) school.push(createKoi(Math.random, bounds));
 requestAnimationFrame(frame);
