@@ -31,13 +31,13 @@ export interface Koi {
 /** Points in each koi's body. */
 export const KOI_POINTS = 10;
 /** Gap between body points for a koi of size 1, in game pixels. */
-export const POINT_SPACING = 2.5;
+export const POINT_SPACING = 2.8;
 /** Fastest a koi can turn, in radians per second. */
 export const MAX_TURN_RATE = 1.6;
 /** How close to the edge a koi starts turning back, in game pixels. */
 export const EDGE_MARGIN = 24;
 /** How close another koi can come before this one steers away, in game pixels. */
-export const PERSONAL_SPACE = 14;
+export const PERSONAL_SPACE = 16;
 
 const MAX_WANDER = 0.8;
 const WIGGLE = 0.18;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rgb } from '../src/color';
-import { createKoi } from '../src/koi';
+import { createLook, KOI_FAMILIES, type KoiColours, type Spot } from '../src/families';
+import { createKoi, type Koi } from '../src/koi';
 import {
   applyShadow,
   bodyRadius,
@@ -92,7 +93,30 @@ describe('bodyRadius', () => {
 
 describe('koi painting', () => {
   const pond = { width: W, height: H };
-  const colours = { body: [240, 235, 225] as Rgb, fins: [210, 200, 190] as Rgb };
+  const colours: KoiColours = {
+    body: [240, 235, 225],
+    accent: [200, 30, 40],
+    marking: [20, 20, 25],
+    fins: [210, 200, 190],
+  };
+
+  /** A koi lying straight along y = 15, facing right, head at x = 30. */
+  function straightKoi(): Koi {
+    const koi = createKoi(seededRandom(1), pond);
+    koi.size = 1;
+    koi.body.forEach((p, i) => {
+      p.x = 30 - i * 2.8;
+      p.y = 15;
+    });
+    return koi;
+  }
+
+  /** Pixels that are painted (not still blank). */
+  function painted(out: Uint8ClampedArray): Set<number> {
+    const set = new Set<number>();
+    for (let p = 0; p < out.length / 4; p++) if (out[p * 4 + 3] !== 0) set.add(p);
+    return set;
+  }
 
   it('paints the body over the head', () => {
     const koi = createKoi(seededRandom(1), pond);
@@ -115,5 +139,51 @@ describe('koi painting', () => {
     markKoiShadow(mask, W, H, koi);
     expect(mask[(12 + SHADOW_OFFSET.y) * W + 15 + SHADOW_OFFSET.x]).toBe(1);
     expect(mask[0]).toBe(0);
+  });
+  it('paints an accent patch on its body point', () => {
+    const koi = straightKoi();
+    const out = blank();
+    const spot: Spot = { at: 2, side: 0, radius: 0.6, kind: 'accent' };
+    paintKoi(out, W, H, koi, colours, [spot]);
+    const p = koi.body[2];
+    expect(pixel(out, Math.floor(p.x), Math.floor(p.y))).toEqual([200, 30, 40, 255]);
+  });
+
+  it('paints markings in the marking colour', () => {
+    const koi = straightKoi();
+    const out = blank();
+    paintKoi(out, W, H, koi, colours, [{ at: 3, side: 0, radius: 0.5, kind: 'marking' }]);
+    const p = koi.body[3];
+    expect(pixel(out, Math.floor(p.x), Math.floor(p.y))).toEqual([20, 20, 25, 255]);
+  });
+
+  it('never lets patches change the outline of the koi', () => {
+    const random = seededRandom(7);
+    for (const family of KOI_FAMILIES) {
+      for (let n = 0; n < 20; n++) {
+        const koi = createKoi(random, pond);
+        const look = createLook(random, family);
+        const plain = blank();
+        const patterned = blank();
+        paintKoi(plain, W, H, koi, colours);
+        paintKoi(patterned, W, H, koi, colours, look.spots);
+        expect(painted(patterned)).toEqual(painted(plain));
+      }
+    }
+  });
+
+  it('keeps extreme patches inside the body too', () => {
+    const koi = straightKoi();
+    const plain = blank();
+    const patterned = blank();
+    const extremes: Spot[] = [
+      { at: 0, side: 1, radius: 0.01, kind: 'accent' },
+      { at: 7, side: -1, radius: 0.01, kind: 'marking' },
+      { at: 9, side: 5, radius: 3, kind: 'accent' },
+      { at: -4, side: -5, radius: -1, kind: 'marking' },
+    ];
+    paintKoi(plain, W, H, koi, colours);
+    paintKoi(patterned, W, H, koi, colours, extremes);
+    expect(painted(patterned)).toEqual(painted(plain));
   });
 });
