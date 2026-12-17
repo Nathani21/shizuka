@@ -1,6 +1,6 @@
 import './style.css';
 import { hexToRgb } from './color';
-import { createKoi, steerKoi, type Bounds, type Koi } from './koi';
+import { createKoi, fitKoiInside, steerKoi, type Bounds, type Koi } from './koi';
 import { frameSeconds } from './loop';
 import { applyShadow, markKoiShadow, paintKoi, type KoiColours } from './paint';
 import { fitBuffer } from './view';
@@ -53,9 +53,11 @@ function resize(): void {
   // One pixel buffer and shadow mask per size, reused every frame.
   image = ctx.createImageData(size.width, size.height);
   shadowMask = new Uint8Array(size.width * size.height);
-  // Koi outside a smaller pond swim back in on their own.
+  // Move koi left outside a smaller pond back in now, since with reduced
+  // motion they would never swim back on their own.
   bounds.width = size.width;
   bounds.height = size.height;
+  for (const koi of school) fitKoiInside(koi, bounds);
 }
 
 function update(seconds: number): void {

@@ -3,6 +3,7 @@ import {
   angleDifference,
   createKoi,
   EDGE_MARGIN,
+  fitKoiInside,
   followBody,
   KOI_POINTS,
   MAX_TURN_RATE,
@@ -70,6 +71,52 @@ describe('followBody', () => {
     const body = [{ x: 5, y: 5 }, { x: 5, y: 5 }];
     followBody(body, 2);
     expect(body[1]).toEqual({ x: 3, y: 5 });
+  });
+});
+
+describe('fitKoiInside', () => {
+  function inside(koi: Koi, b: Bounds): boolean {
+    return koi.body.every((p) => p.x >= 0 && p.x <= b.width && p.y >= 0 && p.y <= b.height);
+  }
+
+  it('moves a koi left outside a smaller pond back in, without moving time', () => {
+    const koi = koiAt(300, 170, 0);
+    const small: Bounds = { width: 120, height: 80 };
+    expect(inside(koi, small)).toBe(false);
+    fitKoiInside(koi, small);
+    expect(inside(koi, small)).toBe(true);
+  });
+
+  it('keeps the body shape', () => {
+    const koi = koiAt(300, 170, 0.7);
+    const before = koi.body.map((p, i) => (i === 0 ? 0 : gap(koi, i)));
+    const heading = koi.heading;
+    fitKoiInside(koi, { width: 120, height: 80 });
+    for (let i = 1; i < koi.body.length; i++) expect(gap(koi, i)).toBeCloseTo(before[i]);
+    expect(koi.heading).toBe(heading);
+  });
+
+  it('pulls in a koi that sticks out past the top left', () => {
+    const koi = koiAt(-5, -8, Math.PI / 4);
+    fitKoiInside(koi, pond);
+    expect(inside(koi, pond)).toBe(true);
+  });
+
+  it('leaves a koi that already fits exactly where it is', () => {
+    const koi = koiAt(100, 90, 0);
+    const before = structuredClone(koi);
+    fitKoiInside(koi, pond);
+    expect(koi).toEqual(before);
+  });
+
+  it('lines a koi up with the left edge when the pond is narrower than the koi', () => {
+    const koi = koiAt(100, 90, 0); // facing right, so its body lies along one row
+    fitKoiInside(koi, { width: 5, height: 5 });
+    expect(Math.min(...koi.body.map((p) => p.x))).toBeCloseTo(0);
+    for (const p of koi.body) {
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThanOrEqual(5);
+    }
   });
 });
 

@@ -82,6 +82,37 @@ export function followBody(body: Point[], spacing: number): void {
   }
 }
 
+/** How far to move a span (min to max) so it fits inside 0 to size; 0 if it already fits. */
+function shiftInto(min: number, max: number, size: number): number {
+  if (max - min >= size || min < 0) return -min;
+  if (max > size) return size - max;
+  return 0;
+}
+
+/**
+ * Moves a koi that sits partly outside the pond (after the window shrinks)
+ * back inside, keeping its shape. Koi that already fit are left alone.
+ */
+export function fitKoiInside(koi: Koi, bounds: Bounds): void {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of koi.body) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  const dx = shiftInto(minX, maxX, bounds.width);
+  const dy = shiftInto(minY, maxY, bounds.height);
+  if (dx === 0 && dy === 0) return;
+  for (const p of koi.body) {
+    p.x += dx;
+    p.y += dy;
+  }
+}
+
 /** Makes a koi at a random place inside the pond, facing a random way. */
 export function createKoi(random: Random, bounds: Bounds): Koi {
   const size = 0.85 + random() * 0.3;
