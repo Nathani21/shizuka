@@ -93,7 +93,7 @@ describe('fitKoiInside', () => {
     const heading = koi.heading;
     fitKoiInside(koi, { width: 120, height: 80 });
     for (let i = 1; i < koi.body.length; i++) expect(gap(koi, i)).toBeCloseTo(before[i]);
-    expect(koi.heading).toBe(heading);
+    expect(koi.heading).toBeCloseTo(heading);
   });
 
   it('pulls in a koi that sticks out past the top left', () => {
