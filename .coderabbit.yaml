@@ -51,6 +51,11 @@ reviews:
       instructions: >-
         Seeded generator for tests and layouts, never for secrets. Tests in
         tests/random.test.ts.
+    - path: "src/families.ts"
+      instructions: >-
+        Pure data and logic. Colours and pattern rules are Records keyed by
+        KoiFamily, so a new family can't be added without them. Randomness is
+        passed in. Tests in tests/families.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

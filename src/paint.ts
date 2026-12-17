@@ -1,10 +1,6 @@
 import type { Rgb } from './color';
+import type { KoiColours, Spot } from './families';
 import type { Koi } from './koi';
-
-export interface KoiColours {
-  body: Rgb;
-  fins: Rgb;
-}
 
 /** Where shadows fall from each koi, in game pixels (light from the top left). */
 export const SHADOW_OFFSET = { x: 3, y: 4 } as const;
@@ -12,7 +8,10 @@ export const SHADOW_OFFSET = { x: 3, y: 4 } as const;
 export const SHADOW_KEEP = 0.62;
 
 /** Half-width of the body at each point from head to tail, for a koi of size 1. */
-const BODY_RADII = [2.2, 3, 3.3, 3.2, 2.9, 2.5, 2, 1.5, 1.1, 0.8];
+const BODY_RADII = [2.5, 3.4, 3.8, 3.7, 3.3, 2.9, 2.3, 1.7, 1.25, 0.9];
+/** Smallest patch radius; anything smaller could poke a pixel outside the body. */
+const MIN_SPOT_RADIUS = 0.75;
+const NO_SPOTS: readonly Spot[] = [];
 const SIDES = [-1, 1] as const;
 
 /**
@@ -107,8 +106,19 @@ export function markKoiShadow(mask: Uint8Array, width: number, height: number, k
   }
 }
 
-/** Paints one koi: side fins, a split tail, then the body over them. */
-export function paintKoi(out: Uint8ClampedArray, width: number, height: number, koi: Koi, colours: KoiColours): void {
+/**
+ * Paints one koi: side fins, a split tail, the body over them, then its
+ * patches. Each patch sits inside the body circle of its point, so patterns
+ * never change the koi's outline.
+ */
+export function paintKoi(
+  out: Uint8ClampedArray,
+  width: number,
+  height: number,
+  koi: Koi,
+  colours: KoiColours,
+  spots: readonly Spot[] = NO_SPOTS,
+): void {
   const body = koi.body;
   const last = body.length - 1;
 
@@ -136,5 +146,24 @@ export function paintKoi(out: Uint8ClampedArray, width: number, height: number, 
 
   for (let i = last; i >= 0; i--) {
     fillCircle(out, width, height, body[i].x, body[i].y, bodyRadius(i, koi.size), colours.body);
+  }
+
+  for (const spot of spots) {
+    const i = Math.min(last, Math.max(0, Math.round(spot.at)));
+    const centre = body[i];
+    // The body's direction here, from the point behind toward the point ahead.
+    const ahead = body[Math.max(0, i - 1)];
+    const behind = body[Math.min(last, i + 1)];
+    const dx = ahead.x - behind.x;
+    const dy = ahead.y - behind.y;
+    const length = Math.hypot(dx, dy) || 1;
+
+    const bodyR = bodyRadius(i, koi.size);
+    const r = Math.min(bodyR, Math.max(MIN_SPOT_RADIUS, bodyR * Math.min(1, Math.max(0, spot.radius))));
+    // Slide sideways only as far as keeps the whole patch inside the body circle.
+    const slide = Math.min(1, Math.max(-1, spot.side)) * (bodyR - r);
+    const x = centre.x + (-dy / length) * slide;
+    const y = centre.y + (dx / length) * slide;
+    fillCircle(out, width, height, x, y, r, spot.kind === 'accent' ? colours.accent : colours.marking);
   }
 }

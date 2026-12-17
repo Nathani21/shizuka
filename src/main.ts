@@ -1,8 +1,9 @@
 import './style.css';
 import { hexToRgb } from './color';
+import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
 import { createKoi, fitKoiInside, steerKoi, type Bounds, type Koi } from './koi';
 import { frameSeconds } from './loop';
-import { applyShadow, markKoiShadow, paintKoi, type KoiColours } from './paint';
+import { applyShadow, markKoiShadow, paintKoi } from './paint';
 import { fitBuffer } from './view';
 import { buildShades, renderWater } from './water';
 
@@ -22,11 +23,6 @@ const shades = buildShades({
   light: hexToRgb('#9ff0c6'),
 });
 
-// One colour for every koi until the koi-families PR adds patterns.
-const koiColours: KoiColours = {
-  body: hexToRgb('#f3ede1'),
-  fins: hexToRgb('#d9d2c3'),
-};
 
 // Visitors who ask for less motion get a still pond.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,6 +34,8 @@ let image = ctx.createImageData(1, 1);
 let shadowMask = new Uint8Array(1);
 const bounds: Bounds = { width: 1, height: 1 };
 const school: Koi[] = [];
+/** Each koi's family and pattern, at the same index as in `school`. */
+const looks: KoiLook[] = [];
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -69,7 +67,10 @@ function draw(): void {
   renderWater(data, width, height, elapsed, shades);
   for (const koi of school) markKoiShadow(shadowMask, width, height, koi);
   applyShadow(data, shadowMask);
-  for (const koi of school) paintKoi(data, width, height, koi, koiColours);
+  for (let i = 0; i < school.length; i++) {
+    const look = looks[i];
+    paintKoi(data, width, height, school[i], FAMILY_COLOURS[look.family], look.spots);
+  }
   ctx.putImageData(image, 0, 0);
 }
 
@@ -91,5 +92,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 resize();
-for (let i = 0; i < KOI_COUNT; i++) school.push(createKoi(Math.random, bounds));
+for (let i = 0; i < KOI_COUNT; i++) {
+  school.push(createKoi(Math.random, bounds));
+  looks.push(createLook(Math.random, pickFamily(Math.random)));
+}
 requestAnimationFrame(frame);
