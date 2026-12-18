@@ -56,6 +56,12 @@ reviews:
         Pure data and logic. Colours and pattern rules are Records keyed by
         KoiFamily, so a new family can't be added without them. Randomness is
         passed in. Tests in tests/families.test.ts.
+    - path: "src/garden.ts"
+      instructions: >-
+        Pure layout logic. Randomness is passed in; the same seed and pond
+        size must always give the same garden, because main.ts rebuilds it on
+        every resize. Pads must never overlap and placement must give up after
+        a fixed number of tries. Tests in tests/garden.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

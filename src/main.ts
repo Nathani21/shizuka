@@ -1,9 +1,19 @@
 import './style.css';
 import { hexToRgb } from './color';
 import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
+import { createGarden, type Garden } from './garden';
 import { createKoi, fitKoiInside, steerKoi, type Bounds, type Koi } from './koi';
 import { frameSeconds } from './loop';
-import { applyShadow, markKoiShadow, paintKoi } from './paint';
+import {
+  applyShadow,
+  markKoiShadow,
+  markPadShadow,
+  paintDuckweed,
+  paintKoi,
+  paintPad,
+  type GardenColours,
+} from './paint';
+import { seededRandom } from './random';
 import { fitBuffer } from './view';
 import { buildShades, renderWater } from './water';
 
@@ -24,6 +34,19 @@ const shades = buildShades({
 });
 
 
+const gardenColours: GardenColours = {
+  pads: [hexToRgb('#3f8f3a'), hexToRgb('#4c9d40')],
+  padRim: hexToRgb('#2c6a2b'),
+  padLight: hexToRgb('#7cc263'),
+  petal: hexToRgb('#f3a6c4'),
+  petalTip: hexToRgb('#fde3ee'),
+  flowerCentre: hexToRgb('#f5d64a'),
+  duckweed: [hexToRgb('#8fd14f'), hexToRgb('#6cb83a')],
+};
+
+/** A new garden on every visit, rebuilt from the same seed whenever the window resizes. */
+const gardenSeed = Math.floor(Math.random() * 2 ** 32);
+
 // Visitors who ask for less motion get a still pond.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -36,6 +59,7 @@ const bounds: Bounds = { width: 1, height: 1 };
 const school: Koi[] = [];
 /** Each koi's family and pattern, at the same index as in `school`. */
 const looks: KoiLook[] = [];
+let garden: Garden = { pads: [], duckweed: [] };
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -56,6 +80,8 @@ function resize(): void {
   bounds.width = size.width;
   bounds.height = size.height;
   for (const koi of school) fitKoiInside(koi, bounds);
+  // Lay the plants out again for the new size, the same way as before.
+  garden = createGarden(seededRandom(gardenSeed), bounds);
 }
 
 function update(seconds: number): void {
@@ -71,6 +97,11 @@ function draw(): void {
     const look = looks[i];
     paintKoi(data, width, height, school[i], FAMILY_COLOURS[look.family], look.spots);
   }
+  // Pads float above the koi: their shadows fall on koi swimming underneath.
+  for (const pad of garden.pads) markPadShadow(shadowMask, width, height, pad);
+  applyShadow(data, shadowMask);
+  for (const pad of garden.pads) paintPad(data, width, height, pad, gardenColours);
+  paintDuckweed(data, width, height, garden.duckweed, gardenColours);
   ctx.putImageData(image, 0, 0);
 }
 

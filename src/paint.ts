@@ -1,6 +1,7 @@
 import type { Rgb } from './color';
 import type { KoiColours, Spot } from './families';
-import type { Koi } from './koi';
+import type { LilyPad, Speck } from './garden';
+import { angleDifference, type Koi } from './koi';
 
 /** Where shadows fall from each koi, in game pixels (light from the top left). */
 export const SHADOW_OFFSET = { x: 3, y: 4 } as const;
@@ -165,5 +166,93 @@ export function paintKoi(
     const x = centre.x + (-dy / length) * slide;
     const y = centre.y + (dx / length) * slide;
     fillCircle(out, width, height, x, y, r, spot.kind === 'accent' ? colours.accent : colours.marking);
+  }
+}
+
+export interface GardenColours {
+  /** The two pad greens (a pad's `tone` picks one). */
+  pads: readonly [Rgb, Rgb];
+  padRim: Rgb;
+  /** Sunlit edge on the top left of each pad. */
+  padLight: Rgb;
+  petal: Rgb;
+  petalTip: Rgb;
+  flowerCentre: Rgb;
+  /** The two duckweed greens (a speck's `tone` picks one). */
+  duckweed: readonly [Rgb, Rgb];
+}
+
+/** Pads float higher than koi swim, so their shadows fall a little closer. */
+export const PAD_SHADOW_OFFSET = { x: 2, y: 3 } as const;
+/** Half the angle of the V-shaped slit in each pad, in radians. */
+export const SLIT_HALF_ANGLE = 0.32;
+
+/** Marks where a lily pad's shadow falls (on water and on koi under it). */
+export function markPadShadow(mask: Uint8Array, width: number, height: number, pad: LilyPad): void {
+  markCircle(mask, width, height, pad.x + PAD_SHADOW_OFFSET.x, pad.y + PAD_SHADOW_OFFSET.y, pad.radius);
+}
+
+/**
+ * Paints a lily pad: a round leaf with a V-shaped slit, a darker rim and a
+ * sunlit top-left edge, then its lotus flower if it has one.
+ */
+export function paintPad(out: Uint8ClampedArray, width: number, height: number, pad: LilyPad, colours: GardenColours): void {
+  const r = pad.radius;
+  const r2 = r * r;
+  const minX = Math.max(0, Math.floor(pad.x - r));
+  const maxX = Math.min(width - 1, Math.ceil(pad.x + r));
+  const minY = Math.max(0, Math.floor(pad.y - r));
+  const maxY = Math.min(height - 1, Math.ceil(pad.y + r));
+  const base = colours.pads[pad.tone === 1 ? 1 : 0];
+
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const dx = x + 0.5 - pad.x;
+      const dy = y + 0.5 - pad.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > r2) continue;
+      const d = Math.sqrt(d2);
+      // The slit: a wedge cut from the middle out to the edge.
+      if (d > 1 && Math.abs(angleDifference(Math.atan2(dy, dx), pad.slit)) < SLIT_HALF_ANGLE) continue;
+      const colour = d > r - 1 ? colours.padRim : dx + dy < -r * 0.75 ? colours.padLight : base;
+      const i = (y * width + x) * 4;
+      out[i] = colour[0];
+      out[i + 1] = colour[1];
+      out[i + 2] = colour[2];
+      out[i + 3] = 255;
+    }
+  }
+
+  const flower = pad.flower;
+  if (!flower) return;
+  const fx = pad.x + flower.dx;
+  const fy = pad.y + flower.dy;
+  for (let k = 0; k < flower.petals; k++) {
+    const a = flower.turn + (k * Math.PI * 2) / flower.petals;
+    fillCircle(out, width, height, fx + Math.cos(a) * 1.8, fy + Math.sin(a) * 1.8, 1.4, colours.petal);
+  }
+  for (let k = 0; k < flower.petals; k++) {
+    const a = flower.turn + (k * Math.PI * 2) / flower.petals;
+    fillCircle(out, width, height, fx + Math.cos(a) * 2.8, fy + Math.sin(a) * 2.8, 0.5, colours.petalTip);
+  }
+  fillCircle(out, width, height, fx, fy, 0.9, colours.flowerCentre);
+}
+
+/** Paints duckweed: single pixels floating on top of everything else. */
+export function paintDuckweed(
+  out: Uint8ClampedArray,
+  width: number,
+  height: number,
+  specks: readonly Speck[],
+  colours: GardenColours,
+): void {
+  for (const speck of specks) {
+    if (speck.x < 0 || speck.x >= width || speck.y < 0 || speck.y >= height) continue;
+    const colour = colours.duckweed[speck.tone === 1 ? 1 : 0];
+    const i = (speck.y * width + speck.x) * 4;
+    out[i] = colour[0];
+    out[i + 1] = colour[1];
+    out[i + 2] = colour[2];
+    out[i + 3] = 255;
   }
 }
