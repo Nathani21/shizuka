@@ -77,6 +77,15 @@ describe('createGarden', () => {
     }
   });
 
+  it('places exactly the duckweed asked for', () => {
+    for (const { duckweed } of gardens(50)) expect(duckweed).toHaveLength(DEFAULT_AMOUNTS.duckweed);
+  });
+
+  it('gives up on duckweed that keeps landing off a tiny pond, without hanging', () => {
+    const tiny = createGarden(seededRandom(3), { width: 4, height: 3 }, { pads: 0, flowers: 0, duckweed: 50 });
+    expect(tiny.duckweed.length).toBeLessThanOrEqual(50);
+  });
+
   it('grows nothing when asked for nothing', () => {
     const empty = createGarden(seededRandom(1), pond, { pads: 0, flowers: 3, duckweed: 0 });
     expect(empty).toEqual({ pads: [], duckweed: [] });

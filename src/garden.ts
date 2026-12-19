@@ -53,6 +53,8 @@ const MIN_PAD_RADIUS = 5;
 const MAX_PAD_RADIUS = 10;
 /** Attempts per pad before giving up on fitting it in. */
 const TRIES_PER_PAD = 40;
+/** Attempts per duckweed speck, on average, before giving up. */
+const TRIES_PER_SPECK = 10;
 
 interface Cluster {
   x: number;
@@ -120,8 +122,11 @@ export function createGarden(random: Random, bounds: Bounds, amounts: GardenAmou
     pad.flower = { petals: 5 + Math.floor(random() * 2), turn: random() * Math.PI * 2, dx, dy };
   }
 
+  // Specks that land off screen are thrown away and tried again, up to a fixed
+  // budget, so the pond gets the full amount without ever looping forever.
   const duckweed: Speck[] = [];
-  for (let n = 0; n < amounts.duckweed; n++) {
+  const budget = amounts.duckweed * TRIES_PER_SPECK;
+  for (let attempt = 0; attempt < budget && duckweed.length < amounts.duckweed; attempt++) {
     const cluster = clusters[Math.floor(random() * CLUSTERS)];
     const { dx, dy } = scatter(random, 45);
     const x = Math.round(cluster.x + dx);
