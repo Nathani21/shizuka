@@ -2,6 +2,7 @@ import type { Rgb } from './color';
 import type { KoiColours, Spot } from './families';
 import type { LilyPad, Speck } from './garden';
 import { angleDifference, type Koi } from './koi';
+import type { Minnow } from './minnows';
 
 /** Where shadows fall from each koi, in game pixels (light from the top left). */
 export const SHADOW_OFFSET = { x: 3, y: 4 } as const;
@@ -254,5 +255,41 @@ export function paintDuckweed(
     out[i + 1] = colour[1];
     out[i + 2] = colour[2];
     out[i + 3] = 255;
+  }
+}
+
+export interface MinnowColours {
+  head: Rgb;
+  tail: Rgb;
+}
+
+/** Writes one pixel if it's inside the buffer. */
+function setPixel(out: Uint8ClampedArray, width: number, height: number, x: number, y: number, colour: Rgb): void {
+  if (x < 0 || x >= width || y < 0 || y >= height) return;
+  const i = (y * width + x) * 4;
+  out[i] = colour[0];
+  out[i + 1] = colour[1];
+  out[i + 2] = colour[2];
+  out[i + 3] = 255;
+}
+
+/**
+ * Paints the small fish: three pixels each, a head where the fish is and two
+ * tail pixels trailing behind it, against the way it swims.
+ */
+export function paintMinnows(
+  out: Uint8ClampedArray,
+  width: number,
+  height: number,
+  fish: readonly Minnow[],
+  colours: MinnowColours,
+): void {
+  for (const f of fish) {
+    const speed = Math.hypot(f.vx, f.vy) || 1;
+    const bx = -f.vx / speed;
+    const by = -f.vy / speed;
+    setPixel(out, width, height, Math.floor(f.x + bx * 2), Math.floor(f.y + by * 2), colours.tail);
+    setPixel(out, width, height, Math.floor(f.x + bx), Math.floor(f.y + by), colours.head);
+    setPixel(out, width, height, Math.floor(f.x), Math.floor(f.y), colours.head);
   }
 }

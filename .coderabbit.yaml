@@ -62,6 +62,12 @@ reviews:
         size must always give the same garden, because main.ts rebuilds it on
         every resize. Pads must never overlap and placement must give up after
         a fixed number of tries. Tests in tests/garden.test.ts.
+    - path: "src/minnows.ts"
+      instructions: >-
+        Pure logic (boids). Must not touch the DOM or call Math.random itself;
+        randomness is passed in. stepMinnows runs every frame, so it changes
+        fish in place and must not allocate. All fish steer before any of them
+        move. Tests in tests/minnows.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic
