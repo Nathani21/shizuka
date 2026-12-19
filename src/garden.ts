@@ -122,9 +122,11 @@ export function createGarden(random: Random, bounds: Bounds, amounts: GardenAmou
     pad.flower = { petals: 5 + Math.floor(random() * 2), turn: random() * Math.PI * 2, dx, dy };
   }
 
-  // Specks that land off screen are thrown away and tried again, up to a fixed
-  // budget, so the pond gets the full amount without ever looping forever.
+  // Specks that land off screen or on a pixel that already has one are thrown
+  // away and tried again, up to a fixed budget, so the pond gets the full
+  // amount without ever looping forever.
   const duckweed: Speck[] = [];
+  const taken = new Set<number>();
   const budget = amounts.duckweed * TRIES_PER_SPECK;
   for (let attempt = 0; attempt < budget && duckweed.length < amounts.duckweed; attempt++) {
     const cluster = clusters[Math.floor(random() * CLUSTERS)];
@@ -132,6 +134,9 @@ export function createGarden(random: Random, bounds: Bounds, amounts: GardenAmou
     const x = Math.round(cluster.x + dx);
     const y = Math.round(cluster.y + dy);
     if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) continue;
+    const key = y * bounds.width + x;
+    if (taken.has(key)) continue;
+    taken.add(key);
     duckweed.push({ x, y, tone: random() < 0.6 ? 0 : 1 });
   }
 

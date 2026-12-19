@@ -77,8 +77,12 @@ describe('createGarden', () => {
     }
   });
 
-  it('places exactly the duckweed asked for', () => {
-    for (const { duckweed } of gardens(50)) expect(duckweed).toHaveLength(DEFAULT_AMOUNTS.duckweed);
+  it('places exactly the duckweed asked for, each on its own pixel', () => {
+    for (const { duckweed } of gardens(50)) {
+      expect(duckweed).toHaveLength(DEFAULT_AMOUNTS.duckweed);
+      const pixels = new Set(duckweed.map((s) => s.y * pond.width + s.x));
+      expect(pixels.size).toBe(DEFAULT_AMOUNTS.duckweed);
+    }
   });
 
   it('gives up on duckweed that keeps landing off a tiny pond, without hanging', () => {
