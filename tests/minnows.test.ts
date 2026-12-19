@@ -50,9 +50,9 @@ describe('createMinnows', () => {
     for (let s = 0; s < 3; s++) expect(fish.filter((f) => f.school === s)).toHaveLength(8);
     for (const f of fish) {
       expect(f.x).toBeGreaterThanOrEqual(0);
-      expect(f.x).toBeLessThanOrEqual(pond.width);
+      expect(f.x).toBeLessThanOrEqual(pond.width - 1);
       expect(f.y).toBeGreaterThanOrEqual(0);
-      expect(f.y).toBeLessThanOrEqual(pond.height);
+      expect(f.y).toBeLessThanOrEqual(pond.height - 1);
     }
   });
 
@@ -82,13 +82,33 @@ describe('stepMinnows', () => {
       run(fish, koi, 600, seed);
       for (const f of fish) {
         expect(f.x).toBeGreaterThanOrEqual(0);
-        expect(f.x).toBeLessThanOrEqual(pond.width);
+        expect(f.x).toBeLessThanOrEqual(pond.width - 1);
         expect(f.y).toBeGreaterThanOrEqual(0);
-        expect(f.y).toBeLessThanOrEqual(pond.height);
+        expect(f.y).toBeLessThanOrEqual(pond.height - 1);
         const speed = Math.hypot(f.vx, f.vy);
         expect(speed).toBeGreaterThanOrEqual(MIN_SPEED - 1e-9);
         expect(speed).toBeLessThanOrEqual(MAX_SPEED + 1e-9);
       }
+    }
+  });
+
+  it('steers every fish from the same picture, whatever order the list is in', () => {
+    // No jitter (random is always 0.5), so only the order could change the result.
+    const make = (): Minnow[] => [
+      { x: 100, y: 90, vx: 10, vy: 0, school: 0 },
+      { x: 110, y: 90, vx: 10, vy: 0, school: 0 },
+      { x: 105, y: 97, vx: 8, vy: 4, school: 0 },
+    ];
+    const forward = make();
+    const backward = make().reverse();
+    stepMinnows(forward, [], pond, () => 0.5, STEP);
+    stepMinnows(backward, [], pond, () => 0.5, STEP);
+    backward.reverse();
+    for (let i = 0; i < forward.length; i++) {
+      expect(backward[i].vx).toBeCloseTo(forward[i].vx, 10);
+      expect(backward[i].vy).toBeCloseTo(forward[i].vy, 10);
+      expect(backward[i].x).toBeCloseTo(forward[i].x, 10);
+      expect(backward[i].y).toBeCloseTo(forward[i].y, 10);
     }
   });
 
@@ -123,14 +143,31 @@ describe('stepMinnows', () => {
 });
 
 describe('fitMinnowsInside', () => {
-  it('moves minnows outside a smaller pond onto its edge', () => {
+  it('moves minnows outside a smaller pond onto its last visible pixels', () => {
     const fish: Minnow[] = [
       { x: 300, y: 170, vx: 10, vy: 0, school: 0 },
       { x: 50, y: 40, vx: 10, vy: 0, school: 0 },
     ];
     fitMinnowsInside(fish, { width: 120, height: 80 });
-    expect(fish[0]).toMatchObject({ x: 120, y: 80 });
+    expect(fish[0]).toMatchObject({ x: 119, y: 79 });
     expect(fish[1]).toMatchObject({ x: 50, y: 40 });
+  });
+
+  it('leaves a fitted minnow visible, even facing away from the pond', () => {
+    const W = 120;
+    const H = 80;
+    const fish: Minnow[] = [
+      { x: 300, y: 40, vx: -10, vy: 0, school: 0 }, // right of the pond, facing left
+      { x: 60, y: 200, vx: 0, vy: -10, school: 0 }, // below the pond, facing up
+    ];
+    fitMinnowsInside(fish, { width: W, height: H });
+    for (const f of fish) {
+      const out = new Uint8ClampedArray(W * H * 4);
+      paintMinnows(out, W, H, [f], { head: [1, 2, 3], tail: [4, 5, 6] });
+      let painted = 0;
+      for (let i = 3; i < out.length; i += 4) if (out[i] !== 0) painted++;
+      expect(painted).toBeGreaterThan(0);
+    }
   });
 });
 

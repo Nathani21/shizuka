@@ -35,9 +35,31 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * Largest x and y a minnow's head can have and still be drawn: the last pixel
+ * column and row. (A head at exactly `width` would land one pixel off screen.)
+ */
+function lastColumn(bounds: Bounds): number {
+  return Math.max(0, bounds.width - 1);
+}
+
+function lastRow(bounds: Bounds): number {
+  return Math.max(0, bounds.height - 1);
+}
+
+/**
+ * New velocities are worked out here for every fish before any are applied,
+ * so each fish steers from the same picture of the pond. Reused between
+ * frames; only grows when there are more fish than before.
+ */
+let nextVx = new Float64Array(0);
+let nextVy = new Float64Array(0);
+
 /** Makes `schools` schools of `perSchool` minnows, each school bunched around its own spot. */
 export function createMinnows(random: Random, bounds: Bounds, schools = 3, perSchool = 8): Minnow[] {
   const fish: Minnow[] = [];
+  const maxX = lastColumn(bounds);
+  const maxY = lastRow(bounds);
   const margin = Math.min(EDGE_MARGIN * 2, bounds.width / 3, bounds.height / 3);
   for (let s = 0; s < schools; s++) {
     const cx = margin + random() * Math.max(0, bounds.width - margin * 2);
@@ -48,8 +70,8 @@ export function createMinnows(random: Random, bounds: Bounds, schools = 3, perSc
       const angle = random() * Math.PI * 2;
       const distance = random() * 8;
       fish.push({
-        x: clamp(cx + Math.cos(angle) * distance, 0, bounds.width),
-        y: clamp(cy + Math.sin(angle) * distance, 0, bounds.height),
+        x: clamp(cx + Math.cos(angle) * distance, 0, maxX),
+        y: clamp(cy + Math.sin(angle) * distance, 0, maxY),
         vx: Math.cos(heading) * speed,
         vy: Math.sin(heading) * speed,
         school: s,
@@ -74,8 +96,15 @@ export function stepMinnows(
 ): void {
   if (!(seconds > 0)) return;
   const margin = Math.min(EDGE_MARGIN, bounds.width / 3, bounds.height / 3);
+  const maxX = lastColumn(bounds);
+  const maxY = lastRow(bounds);
+  if (nextVx.length < fish.length) {
+    nextVx = new Float64Array(fish.length);
+    nextVy = new Float64Array(fish.length);
+  }
 
-  for (const f of fish) {
+  for (let index = 0; index < fish.length; index++) {
+    const f = fish[index];
     let ax = 0;
     let ay = 0;
     let alignX = 0;
@@ -136,29 +165,38 @@ export function stepMinnows(
     ax += (random() - 0.5) * JITTER;
     ay += (random() - 0.5) * JITTER;
 
-    f.vx += ax * seconds;
-    f.vy += ay * seconds;
-    const speed = Math.hypot(f.vx, f.vy);
+    // Staged, not applied yet: later fish still see this one's old velocity.
+    let vx = f.vx + ax * seconds;
+    let vy = f.vy + ay * seconds;
+    const speed = Math.hypot(vx, vy);
     if (speed === 0) {
-      f.vx = MIN_SPEED;
+      vx = MIN_SPEED;
+      vy = 0;
     } else {
       const limited = clamp(speed, MIN_SPEED, MAX_SPEED);
-      f.vx = (f.vx / speed) * limited;
-      f.vy = (f.vy / speed) * limited;
+      vx = (vx / speed) * limited;
+      vy = (vy / speed) * limited;
     }
+    nextVx[index] = vx;
+    nextVy[index] = vy;
   }
 
-  // Move after steering, so every minnow steered from the same picture of the pond.
-  for (const f of fish) {
-    f.x = clamp(f.x + f.vx * seconds, 0, bounds.width);
-    f.y = clamp(f.y + f.vy * seconds, 0, bounds.height);
+  // Every fish has steered from the same picture of the pond; now they all move.
+  for (let index = 0; index < fish.length; index++) {
+    const f = fish[index];
+    f.vx = nextVx[index];
+    f.vy = nextVy[index];
+    f.x = clamp(f.x + f.vx * seconds, 0, maxX);
+    f.y = clamp(f.y + f.vy * seconds, 0, maxY);
   }
 }
 
-/** Puts minnows left outside a smaller pond (after a resize) back on its edge. */
+/** Puts minnows left outside a smaller pond (after a resize) back on its last visible pixels. */
 export function fitMinnowsInside(fish: Minnow[], bounds: Bounds): void {
+  const maxX = lastColumn(bounds);
+  const maxY = lastRow(bounds);
   for (const f of fish) {
-    f.x = clamp(f.x, 0, bounds.width);
-    f.y = clamp(f.y, 0, bounds.height);
+    f.x = clamp(f.x, 0, maxX);
+    f.y = clamp(f.y, 0, maxY);
   }
 }
