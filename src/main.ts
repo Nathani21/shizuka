@@ -4,14 +4,17 @@ import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families
 import { createGarden, type Garden } from './garden';
 import { createKoi, fitKoiInside, steerKoi, type Bounds, type Koi } from './koi';
 import { frameSeconds } from './loop';
+import { createMinnows, fitMinnowsInside, stepMinnows, type Minnow } from './minnows';
 import {
   applyShadow,
   markKoiShadow,
   markPadShadow,
   paintDuckweed,
   paintKoi,
+  paintMinnows,
   paintPad,
   type GardenColours,
+  type MinnowColours,
 } from './paint';
 import { seededRandom } from './random';
 import { fitBuffer } from './view';
@@ -44,6 +47,12 @@ const gardenColours: GardenColours = {
   duckweed: [hexToRgb('#8fd14f'), hexToRgb('#6cb83a')],
 };
 
+// Small fish swim deeper than the koi, so they show as dark shapes.
+const minnowColours: MinnowColours = {
+  head: hexToRgb('#173f33'),
+  tail: hexToRgb('#24594a'),
+};
+
 /** A new garden on every visit, rebuilt from the same seed whenever the window resizes. */
 const gardenSeed = Math.floor(Math.random() * 2 ** 32);
 
@@ -60,6 +69,7 @@ const school: Koi[] = [];
 /** Each koi's family and pattern, at the same index as in `school`. */
 const looks: KoiLook[] = [];
 let garden: Garden = { pads: [], duckweed: [] };
+let minnows: Minnow[] = [];
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -80,17 +90,21 @@ function resize(): void {
   bounds.width = size.width;
   bounds.height = size.height;
   for (const koi of school) fitKoiInside(koi, bounds);
+  fitMinnowsInside(minnows, bounds);
   // Lay the plants out again for the new size, the same way as before.
   garden = createGarden(seededRandom(gardenSeed), bounds);
 }
 
 function update(seconds: number): void {
   for (const koi of school) steerKoi(koi, school, bounds, Math.random, seconds);
+  stepMinnows(minnows, school, bounds, Math.random, seconds);
 }
 
 function draw(): void {
   const { data, width, height } = image;
   renderWater(data, width, height, elapsed, shades);
+  // Minnows swim deepest: koi and pads, and their shadows, pass over them.
+  paintMinnows(data, width, height, minnows, minnowColours);
   for (const koi of school) markKoiShadow(shadowMask, width, height, koi);
   applyShadow(data, shadowMask);
   for (let i = 0; i < school.length; i++) {
@@ -127,4 +141,5 @@ for (let i = 0; i < KOI_COUNT; i++) {
   school.push(createKoi(Math.random, bounds));
   looks.push(createLook(Math.random, pickFamily(Math.random)));
 }
+minnows = createMinnows(Math.random, bounds);
 requestAnimationFrame(frame);
