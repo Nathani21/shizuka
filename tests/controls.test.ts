@@ -5,6 +5,10 @@ import {
   DEFAULT_KOI,
   MAX_KOI,
   MIN_KOI,
+  showUi,
+  toggleAmbient,
+  toggleHidden,
+  UI_SHOWN,
   type KeyPress,
 } from '../src/controls';
 
@@ -70,5 +74,35 @@ describe('clampKoiCount', () => {
   it('starts with a default inside the limits', () => {
     expect(DEFAULT_KOI).toBeGreaterThanOrEqual(MIN_KOI);
     expect(DEFAULT_KOI).toBeLessThanOrEqual(MAX_KOI);
+  });
+});
+
+describe('toolbar state', () => {
+  it('turns Ambient on with the bar hidden, and off with everything back', () => {
+    const on = toggleAmbient(UI_SHOWN);
+    expect(on).toEqual({ ambient: true, hidden: true });
+    expect(toggleAmbient(on)).toEqual(UI_SHOWN);
+  });
+
+  it('toggles Ambient cleanly without fullscreen, however often it is pressed', () => {
+    // The bug: without fullscreen, a second press hid the bar again.
+    let state = UI_SHOWN;
+    for (let i = 0; i < 4; i++) {
+      state = toggleAmbient(state);
+      expect(state.ambient).toBe(i % 2 === 0);
+      expect(state.hidden).toBe(i % 2 === 0);
+    }
+  });
+
+  it('hides and shows the bar with Hide UI', () => {
+    const hidden = toggleHidden(UI_SHOWN);
+    expect(hidden).toEqual({ ambient: false, hidden: true });
+    expect(toggleHidden(hidden)).toEqual(UI_SHOWN);
+  });
+
+  it('ends Ambient when Hide UI or a tap brings the bar back', () => {
+    const ambient = toggleAmbient(UI_SHOWN);
+    expect(toggleHidden(ambient)).toEqual(UI_SHOWN);
+    expect(showUi()).toEqual(UI_SHOWN);
   });
 });

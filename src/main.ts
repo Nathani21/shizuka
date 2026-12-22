@@ -1,6 +1,18 @@
 import './style.css';
 import { hexToRgb } from './color';
-import { actionForKey, clampKoiCount, DEFAULT_KOI, MAX_KOI, MIN_KOI, type Action } from './controls';
+import {
+  actionForKey,
+  clampKoiCount,
+  DEFAULT_KOI,
+  MAX_KOI,
+  MIN_KOI,
+  showUi,
+  toggleAmbient,
+  toggleHidden,
+  UI_SHOWN,
+  type Action,
+  type UiState,
+} from './controls';
 import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
 import { createGarden, type Garden } from './garden';
 import { createKoi, fitKoiInside, scatterKoi, steerKoi, type Bounds, type Koi } from './koi';
@@ -159,11 +171,26 @@ function setKoiCount(target: number): void {
   moreButton.disabled = count >= MAX_KOI;
 }
 
-function setUiHidden(hidden: boolean): void {
-  document.body.classList.toggle('ui-hidden', hidden);
+let ui: UiState = UI_SHOWN;
+
+/**
+ * Shows the new toolbar state on the page, and asks for fullscreen (or leaves
+ * it) to match Ambient mode. Where fullscreen isn't possible (iPhone Safari,
+ * or the request is refused), Ambient still counts as on with the bar hidden.
+ */
+function applyUi(next: UiState): void {
+  ui = next;
+  document.body.classList.toggle('ui-hidden', next.hidden);
   // The CSS fade takes 0.3 s; inert takes the buttons out of reach (Tab,
   // clicks, screen readers) at once instead of when the fade ends.
-  toolbar.inert = hidden;
+  toolbar.inert = next.hidden;
+  ambientButton.setAttribute('aria-pressed', String(next.ambient));
+
+  if (next.ambient && !document.fullscreenElement && document.fullscreenEnabled) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else if (!next.ambient && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
 }
 
 function scatter(): void {
@@ -172,24 +199,13 @@ function scatter(): void {
   scatterMinnows(minnows, middle, Math.random);
 }
 
-/** Ambient mode: fullscreen where the browser allows it, with the toolbar hidden. */
-function toggleAmbient(): void {
-  if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => {});
-    return;
-  }
-  setUiHidden(true);
-  // Some browsers (iPhone Safari) can't make a page fullscreen; hiding the bar is all we can do there.
-  if (document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(() => {});
-}
-
 function run(action: Action): void {
   switch (action) {
     case 'ambient':
-      toggleAmbient();
+      applyUi(toggleAmbient(ui));
       break;
     case 'hide':
-      setUiHidden(!document.body.classList.contains('ui-hidden'));
+      applyUi(toggleHidden(ui));
       break;
     case 'scatter':
       scatter();
@@ -217,13 +233,13 @@ window.addEventListener('keydown', (event) => {
 });
 
 // With the bar hidden there's no button to bring it back, so a tap on the pond does.
-canvas.addEventListener('pointerdown', () => setUiHidden(false));
+canvas.addEventListener('pointerdown', () => {
+  if (ui.hidden) applyUi(showUi());
+});
 
 document.addEventListener('fullscreenchange', () => {
-  const fullscreen = document.fullscreenElement !== null;
-  ambientButton.setAttribute('aria-pressed', String(fullscreen));
-  // Leaving fullscreen (Esc, or the browser's own button) ends ambient mode.
-  if (!fullscreen) setUiHidden(false);
+  // Leaving fullscreen (Esc, or the browser's own button) ends Ambient mode.
+  if (!document.fullscreenElement && ui.ambient) applyUi(showUi());
 });
 
 window.addEventListener('resize', resize);

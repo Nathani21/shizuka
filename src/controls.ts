@@ -51,3 +51,30 @@ export function clampKoiCount(count: number): number {
   if (!Number.isFinite(count)) return DEFAULT_KOI;
   return Math.min(MAX_KOI, Math.max(MIN_KOI, Math.round(count)));
 }
+
+/** Whether Ambient mode is on and whether the toolbar is hidden. */
+export interface UiState {
+  ambient: boolean;
+  hidden: boolean;
+}
+
+export const UI_SHOWN: UiState = { ambient: false, hidden: false };
+
+/**
+ * Ambient on: hide the bar (fullscreen is asked for separately and may not
+ * happen). Ambient off: bring everything back. Kept apart from fullscreen so
+ * browsers without it still toggle cleanly.
+ */
+export function toggleAmbient(state: UiState): UiState {
+  return state.ambient ? UI_SHOWN : { ambient: true, hidden: true };
+}
+
+/** Hide UI: hides the bar; showing it again also ends Ambient mode. */
+export function toggleHidden(state: UiState): UiState {
+  return state.hidden ? UI_SHOWN : { ambient: state.ambient, hidden: true };
+}
+
+/** A tap on the pond, or leaving fullscreen: everything back to normal. */
+export function showUi(): UiState {
+  return UI_SHOWN;
+}
