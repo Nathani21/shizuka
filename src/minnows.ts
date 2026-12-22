@@ -200,3 +200,22 @@ export function fitMinnowsInside(fish: Minnow[], bounds: Bounds): void {
     f.y = clamp(f.y, 0, maxY);
   }
 }
+
+/**
+ * Startles every minnow: each one swims straight away from `from` at top
+ * speed. A minnow exactly at `from` picks a random direction.
+ */
+export function scatterMinnows(fish: Minnow[], from: { x: number; y: number }, random: Random): void {
+  for (const f of fish) {
+    let dx = f.x - from.x;
+    let dy = f.y - from.y;
+    if (dx === 0 && dy === 0) {
+      const angle = random() * Math.PI * 2;
+      dx = Math.cos(angle);
+      dy = Math.sin(angle);
+    }
+    const distance = Math.hypot(dx, dy);
+    f.vx = (dx / distance) * MAX_SPEED;
+    f.vy = (dy / distance) * MAX_SPEED;
+  }
+}

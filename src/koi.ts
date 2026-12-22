@@ -186,3 +186,17 @@ export function steerKoi(koi: Koi, school: readonly Koi[], bounds: Bounds, rando
 
   followBody(koi.body, POINT_SPACING * koi.size);
 }
+
+/**
+ * Startles a koi: it turns to face directly away from `from` and darts off at
+ * twice its cruising speed, then slows back down on its own as it swims.
+ * A koi exactly at `from` picks a random direction.
+ */
+export function scatterKoi(koi: Koi, from: Point, random: Random): void {
+  const head = koi.body[0];
+  const dx = head.x - from.x;
+  const dy = head.y - from.y;
+  koi.heading = dx === 0 && dy === 0 ? random() * TWO_PI : Math.atan2(dy, dx);
+  koi.wander = 0;
+  koi.speed = koi.cruiseSpeed * 2;
+}

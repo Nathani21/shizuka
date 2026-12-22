@@ -16,3 +16,120 @@ body {
   display: block;
   image-rendering: pixelated;
 }
+
+/* The bar lets clicks through its empty gaps to the pond; only its controls catch them. */
+.toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  /* Without this, left: 50% leaves the bar only half the screen to lay out in. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgb(159 240 198 / 0.18);
+  border-radius: 10px;
+  background: rgb(8 24 19 / 0.72);
+  backdrop-filter: blur(4px);
+  color: #dff5ea;
+  font: 13px/1 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  pointer-events: none;
+  transition: opacity 0.3s, visibility 0.3s;
+}
+
+.toolbar button,
+.toolbar output {
+  pointer-events: auto;
+}
+
+.toolbar button {
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.toolbar button:focus-visible {
+  outline: 2px solid #9ff0c6;
+  outline-offset: 2px;
+}
+
+.toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar button[aria-pressed='true'] {
+  background: rgb(159 240 198 / 0.22);
+}
+
+.toolbar kbd {
+  margin-left: 6px;
+  padding: 1px 4px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 3px;
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.koi-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.koi-count output {
+  min-width: 2ch;
+  text-align: center;
+}
+
+/* Hidden, not just transparent, so its buttons can't be tabbed to or clicked. */
+body.ui-hidden .toolbar {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Narrow phones: tighter buttons so the whole bar fits on one row. */
+@media (max-width: 480px) {
+  .toolbar {
+    gap: 4px;
+    padding: 4px;
+    font-size: 12px;
+  }
+
+  .toolbar button {
+    padding: 8px 7px;
+  }
+
+  .koi-count {
+    gap: 4px;
+  }
+}
+
+/* Touch screens have no keyboard, so the shortcut hints would only be clutter. */
+@media (hover: none) {
+  .toolbar kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar {
+    transition: none;
+  }
+}
