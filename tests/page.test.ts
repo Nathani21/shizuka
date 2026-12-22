@@ -24,6 +24,17 @@ describe('index.html', () => {
     expect(html).toMatch(new RegExp(`<output id="koi-count"[^>]*>${DEFAULT_KOI}</output>`));
   });
 
+  it('writes every aria-keyshortcuts value so each key is named', () => {
+    // "+" joins keys (Control+F), so the plus key itself must be spelled "Plus".
+    const values = [...html.matchAll(/aria-keyshortcuts="([^"]*)"/g)].map((m) => m[1]);
+    expect(values.length).toBeGreaterThan(0);
+    for (const value of values) {
+      for (const shortcut of value.split(' ')) {
+        for (const key of shortcut.split('+')) expect(key.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('gives every toolbar button a type, so none of them submits anything', () => {
     const buttons = [...html.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]);
     expect(buttons.length).toBeGreaterThan(0);

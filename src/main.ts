@@ -42,6 +42,7 @@ const scatterButton = byId<HTMLButtonElement>('scatter-button');
 const fewerButton = byId<HTMLButtonElement>('fewer-koi');
 const moreButton = byId<HTMLButtonElement>('more-koi');
 const countOutput = byId<HTMLOutputElement>('koi-count');
+const toolbar = byId<HTMLElement>('toolbar');
 
 const shades = buildShades({
   deep: hexToRgb('#123f31'),
@@ -160,6 +161,9 @@ function setKoiCount(target: number): void {
 
 function setUiHidden(hidden: boolean): void {
   document.body.classList.toggle('ui-hidden', hidden);
+  // The CSS fade takes 0.3 s; inert takes the buttons out of reach (Tab,
+  // clicks, screen readers) at once instead of when the fade ends.
+  toolbar.inert = hidden;
 }
 
 function scatter(): void {
