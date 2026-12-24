@@ -1,5 +1,5 @@
 /** What a toolbar button or keyboard shortcut asks the pond to do. */
-export type Action = 'ambient' | 'hide' | 'scatter' | 'more' | 'fewer';
+export type Action = 'ambient' | 'hide' | 'scatter' | 'more' | 'fewer' | 'weather';
 
 export const MIN_KOI = 1;
 export const MAX_KOI = 30;
@@ -22,6 +22,7 @@ const KEYS: Record<Action, readonly string[]> = {
   scatter: [' '],
   more: ['+', '='],
   fewer: ['-', '_'],
+  weather: ['w'],
 };
 
 /** Only the count buttons repeat while a key is held; toggles would flicker. */
@@ -31,13 +32,13 @@ const REPEATS: ReadonlySet<Action> = new Set<Action>(['more', 'fewer']);
  * The action a key press asks for, or null for none.
  *
  * Presses with Ctrl, Cmd or Alt are left to the browser (Ctrl+F is find).
- * Space is left alone while a button has focus, because the browser already
- * presses that button with it.
+ * Space is left alone while a button or the weather menu has focus, because
+ * the browser already uses it there (pressing the button, opening the menu).
  */
-export function actionForKey(press: KeyPress, focusOnButton: boolean): Action | null {
+export function actionForKey(press: KeyPress, focusOnControl: boolean): Action | null {
   if (press.ctrlKey || press.metaKey || press.altKey) return null;
   const key = press.key.toLowerCase();
-  if (key === ' ' && focusOnButton) return null;
+  if (key === ' ' && focusOnControl) return null;
   for (const action of Object.keys(KEYS) as Action[]) {
     if (!KEYS[action].includes(key)) continue;
     if (press.repeat && !REPEATS.has(action)) return null;

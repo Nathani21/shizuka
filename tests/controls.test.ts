@@ -24,6 +24,7 @@ describe('actionForKey', () => {
     expect(actionForKey(press('+'), false)).toBe('more');
     expect(actionForKey(press('='), false)).toBe('more'); // + without Shift
     expect(actionForKey(press('-'), false)).toBe('fewer');
+    expect(actionForKey(press('w'), false)).toBe('weather');
   });
 
   it('ignores letter case, so Caps Lock and Shift still work', () => {
@@ -37,7 +38,7 @@ describe('actionForKey', () => {
     expect(actionForKey(press('h', { altKey: true }), false)).toBeNull();
   });
 
-  it("lets Space press a focused button instead of scattering", () => {
+  it("lets Space press a focused button or open the weather menu instead of scattering", () => {
     expect(actionForKey(press(' '), true)).toBeNull();
     expect(actionForKey(press('f'), true)).toBe('ambient');
   });
@@ -47,6 +48,7 @@ describe('actionForKey', () => {
     expect(actionForKey(press('-', { repeat: true }), false)).toBe('fewer');
     expect(actionForKey(press('f', { repeat: true }), false)).toBeNull();
     expect(actionForKey(press('h', { repeat: true }), false)).toBeNull();
+    expect(actionForKey(press('w', { repeat: true }), false)).toBeNull();
     expect(actionForKey(press(' ', { repeat: true }), false)).toBeNull();
   });
 

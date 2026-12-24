@@ -8,6 +8,7 @@ import {
   renderWater,
   SHADE_LEVELS,
   shadeLevel,
+  SUNLIGHT,
   waterBrightness,
 } from '../src/water';
 
@@ -113,6 +114,29 @@ describe('waterBrightness', () => {
       expect(b).toBeGreaterThanOrEqual(0);
       expect(b).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('weather light', () => {
+  it('uses full sunlight by default', () => {
+    expect(waterBrightness(10, 10, 3, W, H)).toBe(waterBrightness(10, 10, 3, W, H, SUNLIGHT));
+  });
+
+  it('dims the light lines and band when they are turned down, and never brightens', () => {
+    const dull = { caustics: 0.2, band: 0.2 };
+    let dimmer = 0;
+    for (const [x, y] of pixels()) {
+      const sunny = waterBrightness(x, y, 4, W, H);
+      const grey = waterBrightness(x, y, 4, W, H, dull);
+      expect(grey).toBeLessThanOrEqual(sunny + 1e-12);
+      if (grey < sunny) dimmer++;
+    }
+    expect(dimmer).toBeGreaterThan(0);
+  });
+
+  it('leaves only the open-middle shading with no light at all', () => {
+    const none = { caustics: 0, band: 0 };
+    expect(waterBrightness(W / 2, H / 2, 4, W, H, none)).toBeCloseTo(0.6, 1);
   });
 });
 

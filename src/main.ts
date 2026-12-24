@@ -32,6 +32,20 @@ import {
 import { seededRandom } from './random';
 import { fitBuffer } from './view';
 import { buildShades, renderWater } from './water';
+import {
+  applyGrade,
+  blendLooks,
+  buildGrade,
+  isIdentityGrade,
+  nextWeather,
+  parseWeather,
+  transitionProgress,
+  WEATHER_LOOKS,
+  WEATHER_NAMES,
+  WEATHERS,
+  type Weather,
+  type WeatherLook,
+} from './weather';
 
 const canvasElement = document.querySelector<HTMLCanvasElement>('#pond');
 if (!canvasElement) throw new Error('Missing <canvas id="pond"> in index.html');
@@ -55,12 +69,18 @@ const fewerButton = byId<HTMLButtonElement>('fewer-koi');
 const moreButton = byId<HTMLButtonElement>('more-koi');
 const countOutput = byId<HTMLOutputElement>('koi-count');
 const toolbar = byId<HTMLElement>('toolbar');
+const weatherSelect = byId<HTMLSelectElement>('weather');
 
-const shades = buildShades({
-  deep: hexToRgb('#123f31'),
-  shallow: hexToRgb('#2e9a6e'),
-  light: hexToRgb('#9ff0c6'),
-});
+/** How long one weather takes to fade into the next. */
+const WEATHER_FADE_MS = 1500;
+
+let weather: Weather = 'sunny';
+let look: WeatherLook = WEATHER_LOOKS[weather];
+let shades = buildShades(look.water);
+let gradeTable = buildGrade(look.grade);
+let gradeChangesNothing = isIdentityGrade(look.grade);
+/** The fade in progress, or null when the weather is settled. */
+let fade: { from: WeatherLook; to: WeatherLook; startMs: number } | null = null;
 
 const gardenColours: GardenColours = {
   pads: [hexToRgb('#3f8f3a'), hexToRgb('#4c9d40')],
@@ -125,9 +145,27 @@ function update(seconds: number): void {
   stepMinnows(minnows, school, bounds, Math.random, seconds);
 }
 
+/** Moves a weather fade along. Only rebuilds colours while a fade is running. */
+function updateWeather(nowMs: number): void {
+  if (!fade) return;
+  const progress = transitionProgress(fade.startMs, nowMs, reducedMotion.matches ? 0 : WEATHER_FADE_MS);
+  look = blendLooks(fade.from, fade.to, progress);
+  shades = buildShades(look.water);
+  gradeTable = buildGrade(look.grade);
+  gradeChangesNothing = isIdentityGrade(look.grade);
+  if (progress >= 1) fade = null;
+}
+
+function setWeather(next: Weather): void {
+  weather = next;
+  weatherSelect.value = next;
+  // Start from the look on screen now, so changing again mid-fade doesn't jump.
+  fade = { from: look, to: WEATHER_LOOKS[next], startMs: performance.now() };
+}
+
 function draw(): void {
   const { data, width, height } = image;
-  renderWater(data, width, height, elapsed, shades);
+  renderWater(data, width, height, elapsed, shades, look.light);
   // Minnows swim deepest: koi and pads, and their shadows, pass over them.
   paintMinnows(data, width, height, minnows, minnowColours);
   for (const koi of school) markKoiShadow(shadowMask, width, height, koi);
@@ -141,6 +179,8 @@ function draw(): void {
   applyShadow(data, shadowMask);
   for (const pad of garden.pads) paintPad(data, width, height, pad, gardenColours);
   paintDuckweed(data, width, height, garden.duckweed, gardenColours);
+  // The weather's colour wash goes over everything, koi and plants included.
+  if (!gradeChangesNothing) applyGrade(data, gradeTable);
   ctx.putImageData(image, 0, 0);
 }
 
@@ -151,6 +191,7 @@ function frame(nowMs: number): void {
     update(seconds);
   }
   lastFrameMs = nowMs;
+  updateWeather(nowMs);
   draw();
   requestAnimationFrame(frame);
 }
@@ -216,6 +257,9 @@ function run(action: Action): void {
     case 'fewer':
       setKoiCount(school.length - 1);
       break;
+    case 'weather':
+      setWeather(nextWeather(weather));
+      break;
   }
 }
 
@@ -225,8 +269,21 @@ scatterButton.addEventListener('click', () => run('scatter'));
 fewerButton.addEventListener('click', () => run('fewer'));
 moreButton.addEventListener('click', () => run('more'));
 
+for (const preset of WEATHERS) {
+  const option = document.createElement('option');
+  option.value = preset;
+  option.textContent = WEATHER_NAMES[preset];
+  weatherSelect.append(option);
+}
+weatherSelect.value = weather;
+weatherSelect.addEventListener('change', () => {
+  const chosen = parseWeather(weatherSelect.value);
+  if (chosen) setWeather(chosen);
+});
+
 window.addEventListener('keydown', (event) => {
-  const action = actionForKey(event, event.target instanceof HTMLButtonElement);
+  const onControl = event.target instanceof HTMLButtonElement || event.target instanceof HTMLSelectElement;
+  const action = actionForKey(event, onControl);
   if (!action) return;
   event.preventDefault();
   run(action);

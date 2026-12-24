@@ -79,6 +79,13 @@ reviews:
         Every element main.ts looks up with byId must exist here
         (tests/page.test.ts checks). Buttons need type="button" and an
         accessible name; shortcuts go in aria-keyshortcuts.
+    - path: "src/weather.ts"
+      instructions: >-
+        Pure logic and data for the weather presets. Names and looks are
+        Records keyed by Weather, so a new preset without them fails the
+        build. Sunny must stay an identity grade (the pond looks exactly as it
+        did before weather). applyGrade runs every frame over every pixel and
+        must not allocate. Tests in tests/weather.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

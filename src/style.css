@@ -44,8 +44,46 @@ body {
 }
 
 .toolbar button,
-.toolbar output {
+.toolbar output,
+.toolbar label {
   pointer-events: auto;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.weather {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar select {
+  min-height: 36px;
+  padding: 8px 6px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The open list is drawn by the browser; keep its options readable on a light menu. */
+.toolbar select option {
+  background: #0f2a22;
+  color: #dff5ea;
+}
+
+.toolbar select:focus-visible {
+  outline: 2px solid #9ff0c6;
+  outline-offset: 2px;
 }
 
 .toolbar button {
@@ -112,7 +150,8 @@ body.ui-hidden .toolbar {
     font-size: 12px;
   }
 
-  .toolbar button {
+  .toolbar button,
+  .toolbar select {
     padding: 8px 7px;
   }
 
