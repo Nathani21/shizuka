@@ -8,6 +8,25 @@
   </head>
   <body>
     <canvas id="pond" role="img" aria-label="A pixel-art koi pond"></canvas>
+
+    <nav class="toolbar" id="toolbar" aria-label="Pond controls">
+      <button type="button" id="ambient-button" aria-pressed="false" aria-keyshortcuts="F">
+        Ambient<kbd aria-hidden="true">F</kbd>
+      </button>
+      <button type="button" id="hide-button" aria-keyshortcuts="H">
+        Hide UI<kbd aria-hidden="true">H</kbd>
+      </button>
+      <button type="button" id="scatter-button" aria-keyshortcuts="Space">
+        Scatter<kbd aria-hidden="true">Space</kbd>
+      </button>
+      <div class="koi-count" role="group" aria-label="Number of koi">
+        <button type="button" id="fewer-koi" aria-label="Fewer koi" aria-keyshortcuts="-">−</button>
+        <output id="koi-count" aria-live="polite">13</output>
+        <span aria-hidden="true">koi</span>
+        <button type="button" id="more-koi" aria-label="More koi" aria-keyshortcuts="Plus =">+</button>
+      </div>
+    </nav>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

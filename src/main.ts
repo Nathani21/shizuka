@@ -1,10 +1,23 @@
 import './style.css';
 import { hexToRgb } from './color';
+import {
+  actionForKey,
+  clampKoiCount,
+  DEFAULT_KOI,
+  MAX_KOI,
+  MIN_KOI,
+  showUi,
+  toggleAmbient,
+  toggleHidden,
+  UI_SHOWN,
+  type Action,
+  type UiState,
+} from './controls';
 import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
 import { createGarden, type Garden } from './garden';
-import { createKoi, fitKoiInside, steerKoi, type Bounds, type Koi } from './koi';
+import { createKoi, fitKoiInside, scatterKoi, steerKoi, type Bounds, type Koi } from './koi';
 import { frameSeconds } from './loop';
-import { createMinnows, fitMinnowsInside, stepMinnows, type Minnow } from './minnows';
+import { createMinnows, fitMinnowsInside, scatterMinnows, stepMinnows, type Minnow } from './minnows';
 import {
   applyShadow,
   markKoiShadow,
@@ -28,14 +41,26 @@ if (!context) throw new Error('This browser cannot draw on a 2D canvas');
 const canvas: HTMLCanvasElement = canvasElement;
 const ctx: CanvasRenderingContext2D = context;
 
-const KOI_COUNT = 13;
+/** Finds an element the page must have, with a clear error if index.html lost it. */
+function byId<T extends HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing #${id} in index.html`);
+  return element as T;
+}
+
+const ambientButton = byId<HTMLButtonElement>('ambient-button');
+const hideButton = byId<HTMLButtonElement>('hide-button');
+const scatterButton = byId<HTMLButtonElement>('scatter-button');
+const fewerButton = byId<HTMLButtonElement>('fewer-koi');
+const moreButton = byId<HTMLButtonElement>('more-koi');
+const countOutput = byId<HTMLOutputElement>('koi-count');
+const toolbar = byId<HTMLElement>('toolbar');
 
 const shades = buildShades({
   deep: hexToRgb('#123f31'),
   shallow: hexToRgb('#2e9a6e'),
   light: hexToRgb('#9ff0c6'),
 });
-
 
 const gardenColours: GardenColours = {
   pads: [hexToRgb('#3f8f3a'), hexToRgb('#4c9d40')],
@@ -130,6 +155,93 @@ function frame(nowMs: number): void {
   requestAnimationFrame(frame);
 }
 
+function addKoi(): void {
+  school.push(createKoi(Math.random, bounds));
+  looks.push(createLook(Math.random, pickFamily(Math.random)));
+}
+
+/** Adds or removes koi to reach `target` (kept within MIN_KOI to MAX_KOI). */
+function setKoiCount(target: number): void {
+  const count = clampKoiCount(target);
+  while (school.length < count) addKoi();
+  school.length = count;
+  looks.length = count;
+  countOutput.textContent = String(count);
+  fewerButton.disabled = count <= MIN_KOI;
+  moreButton.disabled = count >= MAX_KOI;
+}
+
+let ui: UiState = UI_SHOWN;
+
+/**
+ * Shows the new toolbar state on the page, and asks for fullscreen (or leaves
+ * it) to match Ambient mode. Where fullscreen isn't possible (iPhone Safari,
+ * or the request is refused), Ambient still counts as on with the bar hidden.
+ */
+function applyUi(next: UiState): void {
+  ui = next;
+  document.body.classList.toggle('ui-hidden', next.hidden);
+  // The CSS fade takes 0.3 s; inert takes the buttons out of reach (Tab,
+  // clicks, screen readers) at once instead of when the fade ends.
+  toolbar.inert = next.hidden;
+  ambientButton.setAttribute('aria-pressed', String(next.ambient));
+
+  if (next.ambient && !document.fullscreenElement && document.fullscreenEnabled) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else if (!next.ambient && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function scatter(): void {
+  const middle = { x: bounds.width / 2, y: bounds.height / 2 };
+  for (const koi of school) scatterKoi(koi, middle, Math.random);
+  scatterMinnows(minnows, middle, Math.random);
+}
+
+function run(action: Action): void {
+  switch (action) {
+    case 'ambient':
+      applyUi(toggleAmbient(ui));
+      break;
+    case 'hide':
+      applyUi(toggleHidden(ui));
+      break;
+    case 'scatter':
+      scatter();
+      break;
+    case 'more':
+      setKoiCount(school.length + 1);
+      break;
+    case 'fewer':
+      setKoiCount(school.length - 1);
+      break;
+  }
+}
+
+ambientButton.addEventListener('click', () => run('ambient'));
+hideButton.addEventListener('click', () => run('hide'));
+scatterButton.addEventListener('click', () => run('scatter'));
+fewerButton.addEventListener('click', () => run('fewer'));
+moreButton.addEventListener('click', () => run('more'));
+
+window.addEventListener('keydown', (event) => {
+  const action = actionForKey(event, event.target instanceof HTMLButtonElement);
+  if (!action) return;
+  event.preventDefault();
+  run(action);
+});
+
+// With the bar hidden there's no button to bring it back, so a tap on the pond does.
+canvas.addEventListener('pointerdown', () => {
+  if (ui.hidden) applyUi(showUi());
+});
+
+document.addEventListener('fullscreenchange', () => {
+  // Leaving fullscreen (Esc, or the browser's own button) ends Ambient mode.
+  if (!document.fullscreenElement && ui.ambient) applyUi(showUi());
+});
+
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
   // Browsers stop animation frames in background tabs; start timing afresh on return.
@@ -137,9 +249,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 resize();
-for (let i = 0; i < KOI_COUNT; i++) {
-  school.push(createKoi(Math.random, bounds));
-  looks.push(createLook(Math.random, pickFamily(Math.random)));
-}
+setKoiCount(DEFAULT_KOI);
 minnows = createMinnows(Math.random, bounds);
 requestAnimationFrame(frame);

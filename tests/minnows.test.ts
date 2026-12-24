@@ -6,6 +6,7 @@ import {
   FLEE_DISTANCE,
   MAX_SPEED,
   MIN_SPEED,
+  scatterMinnows,
   stepMinnows,
   type Minnow,
 } from '../src/minnows';
@@ -168,6 +169,26 @@ describe('fitMinnowsInside', () => {
       for (let i = 3; i < out.length; i += 4) if (out[i] !== 0) painted++;
       expect(painted).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('scatterMinnows', () => {
+  it('sends every minnow straight away from the point at top speed', () => {
+    const fish: Minnow[] = [
+      { x: 110, y: 90, vx: -5, vy: 0, school: 0 },
+      { x: 100, y: 70, vx: 0, vy: 5, school: 1 },
+    ];
+    scatterMinnows(fish, { x: 100, y: 90 }, seededRandom(1));
+    expect(fish[0].vx).toBeCloseTo(MAX_SPEED);
+    expect(fish[0].vy).toBeCloseTo(0);
+    expect(fish[1].vx).toBeCloseTo(0);
+    expect(fish[1].vy).toBeCloseTo(-MAX_SPEED);
+  });
+
+  it('picks a direction for a minnow right on the point', () => {
+    const fish: Minnow[] = [{ x: 100, y: 90, vx: 0, vy: 0, school: 0 }];
+    scatterMinnows(fish, { x: 100, y: 90 }, () => 0);
+    expect(Math.hypot(fish[0].vx, fish[0].vy)).toBeCloseTo(MAX_SPEED);
   });
 });
 

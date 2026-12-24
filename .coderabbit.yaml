@@ -68,6 +68,17 @@ reviews:
         randomness is passed in. stepMinnows runs every frame, so it changes
         fish in place and must not allocate. All fish steer before any of them
         move. Tests in tests/minnows.test.ts.
+    - path: "src/controls.ts"
+      instructions: >-
+        Pure logic for the toolbar: which key does what, and the koi count
+        limits. Keys are a Record keyed by Action, so a new action without a
+        key fails the build. Must leave Ctrl/Cmd/Alt shortcuts to the browser.
+        Tests in tests/controls.test.ts.
+    - path: "index.html"
+      instructions: >-
+        Every element main.ts looks up with byId must exist here
+        (tests/page.test.ts checks). Buttons need type="button" and an
+        accessible name; shortcuts go in aria-keyshortcuts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

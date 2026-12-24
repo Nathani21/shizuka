@@ -8,6 +8,7 @@ import {
   KOI_POINTS,
   MAX_TURN_RATE,
   POINT_SPACING,
+  scatterKoi,
   steerKoi,
   type Bounds,
   type Koi,
@@ -219,5 +220,29 @@ describe('steerKoi', () => {
     for (let f = 0; f < 60 * 30; f++) steerKoi(koi, [koi], small, random, STEP);
     expect(koi.body[0].x).toBeLessThanOrEqual(small.width);
     expect(koi.body[0].y).toBeLessThanOrEqual(small.height);
+  });
+});
+
+describe('scatterKoi', () => {
+  it('turns a koi to face away from the point and speeds it up', () => {
+    const koi = koiAt(150, 90, Math.PI); // right of the middle, facing left (toward it)
+    scatterKoi(koi, { x: 100, y: 90 }, seededRandom(1));
+    expect(Math.cos(koi.heading)).toBeCloseTo(1);
+    expect(koi.speed).toBeCloseTo(koi.cruiseSpeed * 2);
+    expect(koi.wander).toBe(0);
+  });
+
+  it('picks a direction for a koi right on the point', () => {
+    const koi = koiAt(100, 90, 0);
+    scatterKoi(koi, { x: 100, y: 90 }, () => 0.25);
+    expect(koi.heading).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('slows back to cruising speed afterwards', () => {
+    const koi = koiAt(160, 90, 0);
+    scatterKoi(koi, { x: 100, y: 90 }, seededRandom(1));
+    const random = seededRandom(2);
+    for (let f = 0; f < 60 * 8; f++) steerKoi(koi, [koi], pond, random, STEP);
+    expect(koi.speed).toBeCloseTo(koi.cruiseSpeed, 1);
   });
 });
