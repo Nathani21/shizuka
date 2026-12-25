@@ -27,9 +27,11 @@ import {
   paintKoi,
   paintMinnows,
   paintPad,
+  paintRipples,
   type GardenColours,
   type MinnowColours,
 } from './paint';
+import { clearRain, createRain, settleRain, stepRain } from './rain';
 import { seededRandom } from './random';
 import { fitBuffer } from './view';
 import { buildShades, renderWater } from './water';
@@ -71,6 +73,7 @@ const moreButton = byId<HTMLButtonElement>('more-koi');
 const countOutput = byId<HTMLOutputElement>('koi-count');
 const toolbar = byId<HTMLElement>('toolbar');
 const weatherSelect = byId<HTMLSelectElement>('weather');
+const rainButton = byId<HTMLButtonElement>('rain-button');
 
 /** How long one weather takes to fade into the next. */
 const WEATHER_FADE_MS = 1500;
@@ -102,6 +105,8 @@ const minnowColours: MinnowColours = {
 /** A new garden on every visit, rebuilt from the same seed whenever the window resizes. */
 const gardenSeed = Math.floor(Math.random() * 2 ** 32);
 
+const rippleColour = hexToRgb('#e4f7ee');
+
 // Visitors who ask for less motion get a still pond.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -116,6 +121,8 @@ const school: Koi[] = [];
 const looks: KoiLook[] = [];
 let garden: Garden = { pads: [], duckweed: [] };
 let minnows: Minnow[] = [];
+let raining = false;
+const rain = createRain();
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -139,11 +146,14 @@ function resize(): void {
   fitMinnowsInside(minnows, bounds);
   // Lay the plants out again for the new size, the same way as before.
   garden = createGarden(seededRandom(gardenSeed), bounds);
+  // A still pond never steps its rain, so spread the ripples over the new size here.
+  if (raining && reducedMotion.matches) settleRain(rain, bounds, Math.random);
 }
 
 function update(seconds: number): void {
   for (const koi of school) steerKoi(koi, school, bounds, Math.random, seconds);
   stepMinnows(minnows, school, bounds, Math.random, seconds);
+  stepRain(rain, bounds, Math.random, seconds, raining);
 }
 
 /** Moves a weather fade along. Only rebuilds colours while a fade is running. */
@@ -164,6 +174,15 @@ function setWeather(next: Weather): void {
   fade = { from: look, to: WEATHER_LOOKS[next], startMs: performance.now() };
 }
 
+/** Rain on or off. With reduced motion it shows as a still picture of ripples. */
+function setRain(on: boolean): void {
+  raining = on;
+  rainButton.setAttribute('aria-pressed', String(on));
+  if (!reducedMotion.matches) return;
+  if (on) settleRain(rain, bounds, Math.random);
+  else clearRain(rain);
+}
+
 function draw(): void {
   const { data, width, height } = image;
   renderWater(data, width, height, elapsed, shades, look.light);
@@ -175,6 +194,8 @@ function draw(): void {
     const look = looks[i];
     paintKoi(data, width, height, school[i], FAMILY_COLOURS[look.family], look.spots);
   }
+  // Rain lands on the surface: over the koi, but under the pads.
+  paintRipples(data, width, height, rain, rippleColour);
   // Pads float above the koi: their shadows fall on koi swimming underneath.
   for (const pad of garden.pads) markPadShadow(shadowMask, width, height, pad);
   applyShadow(data, shadowMask);
@@ -261,12 +282,16 @@ function run(action: Action): void {
     case 'weather':
       setWeather(nextWeather(weather));
       break;
+    case 'rain':
+      setRain(!raining);
+      break;
   }
 }
 
 ambientButton.addEventListener('click', () => run('ambient'));
 hideButton.addEventListener('click', () => run('hide'));
 scatterButton.addEventListener('click', () => run('scatter'));
+rainButton.addEventListener('click', () => run('rain'));
 fewerButton.addEventListener('click', () => run('fewer'));
 moreButton.addEventListener('click', () => run('more'));
 
@@ -300,6 +325,9 @@ document.addEventListener('fullscreenchange', () => {
   // Leaving fullscreen (Esc, or the browser's own button) ends Ambient mode.
   if (!document.fullscreenElement && ui.ambient) applyUi(showUi());
 });
+
+// If the motion setting changes while the page is open, redo the rain to suit it.
+reducedMotion.addEventListener('change', () => setRain(raining));
 
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
