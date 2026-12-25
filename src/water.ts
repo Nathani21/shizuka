@@ -69,14 +69,31 @@ export function buildShades(palette: WaterPalette, levels: number = SHADE_LEVELS
   return shades;
 }
 
+/** How strongly sunlight plays on the water; 1 is a clear sunny day. */
+export interface WaterLight {
+  /** Strength of the moving light lines. */
+  caustics: number;
+  /** Strength of the wide diagonal band of sunlight. */
+  band: number;
+}
+
+export const SUNLIGHT: WaterLight = { caustics: 1, band: 1 };
+
 /**
  * How bright the water is at one pixel, from 0 to 1, before it is banded into shades.
  */
-export function waterBrightness(x: number, y: number, seconds: number, width: number, height: number): number {
+export function waterBrightness(
+  x: number,
+  y: number,
+  seconds: number,
+  width: number,
+  height: number,
+  light: WaterLight = SUNLIGHT,
+): number {
   const open = 1 - edgeShade(x, y, width, height);
-  const band = lightBand(x, y, seconds, width, height);
+  const band = lightBand(x, y, seconds, width, height) * light.band;
   // Light lines show less in the shaded edges, as under real trees and leaves.
-  const lines = caustic(x, y, seconds) * (0.4 + 0.6 * open);
+  const lines = caustic(x, y, seconds) * (0.4 + 0.6 * open) * light.caustics;
   return Math.min(1, open * 0.6 + band * 0.2 + lines * 0.35);
 }
 
@@ -90,6 +107,7 @@ export function renderWater(
   height: number,
   seconds: number,
   shades: readonly Rgb[],
+  light: WaterLight = SUNLIGHT,
 ): void {
   if (out.length !== width * height * 4) {
     throw new RangeError(`Buffer holds ${out.length} values; ${width}x${height} needs ${width * height * 4}`);
@@ -99,7 +117,7 @@ export function renderWater(
   let i = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const shade = shades[shadeLevel(waterBrightness(x, y, seconds, width, height), shades.length)];
+      const shade = shades[shadeLevel(waterBrightness(x, y, seconds, width, height, light), shades.length)];
       out[i] = shade[0];
       out[i + 1] = shade[1];
       out[i + 2] = shade[2];
