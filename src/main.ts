@@ -11,6 +11,7 @@ import {
   toggleHidden,
   UI_SHOWN,
   type Action,
+  type Focus,
   type UiState,
 } from './controls';
 import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
@@ -282,8 +283,9 @@ weatherSelect.addEventListener('change', () => {
 });
 
 window.addEventListener('keydown', (event) => {
-  const onControl = event.target instanceof HTMLButtonElement || event.target instanceof HTMLSelectElement;
-  const action = actionForKey(event, onControl);
+  const focus: Focus =
+    event.target instanceof HTMLSelectElement ? 'menu' : event.target instanceof HTMLButtonElement ? 'button' : 'page';
+  const action = actionForKey(event, focus);
   if (!action) return;
   event.preventDefault();
   run(action);

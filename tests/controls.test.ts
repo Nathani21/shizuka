@@ -18,43 +18,56 @@ function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
 
 describe('actionForKey', () => {
   it('maps each shortcut to its action', () => {
-    expect(actionForKey(press('f'), false)).toBe('ambient');
-    expect(actionForKey(press('h'), false)).toBe('hide');
-    expect(actionForKey(press(' '), false)).toBe('scatter');
-    expect(actionForKey(press('+'), false)).toBe('more');
-    expect(actionForKey(press('='), false)).toBe('more'); // + without Shift
-    expect(actionForKey(press('-'), false)).toBe('fewer');
-    expect(actionForKey(press('w'), false)).toBe('weather');
+    expect(actionForKey(press('f'), 'page')).toBe('ambient');
+    expect(actionForKey(press('h'), 'page')).toBe('hide');
+    expect(actionForKey(press(' '), 'page')).toBe('scatter');
+    expect(actionForKey(press('+'), 'page')).toBe('more');
+    expect(actionForKey(press('='), 'page')).toBe('more'); // + without Shift
+    expect(actionForKey(press('-'), 'page')).toBe('fewer');
+    expect(actionForKey(press('w'), 'page')).toBe('weather');
   });
 
   it('ignores letter case, so Caps Lock and Shift still work', () => {
-    expect(actionForKey(press('F'), false)).toBe('ambient');
-    expect(actionForKey(press('H'), false)).toBe('hide');
+    expect(actionForKey(press('F'), 'page')).toBe('ambient');
+    expect(actionForKey(press('H'), 'page')).toBe('hide');
   });
 
   it('leaves browser shortcuts alone', () => {
-    expect(actionForKey(press('f', { ctrlKey: true }), false)).toBeNull(); // find
-    expect(actionForKey(press('f', { metaKey: true }), false)).toBeNull();
-    expect(actionForKey(press('h', { altKey: true }), false)).toBeNull();
+    expect(actionForKey(press('f', { ctrlKey: true }), 'page')).toBeNull(); // find
+    expect(actionForKey(press('f', { metaKey: true }), 'page')).toBeNull();
+    expect(actionForKey(press('h', { altKey: true }), 'page')).toBeNull();
   });
 
   it("lets Space press a focused button or open the weather menu instead of scattering", () => {
-    expect(actionForKey(press(' '), true)).toBeNull();
-    expect(actionForKey(press('f'), true)).toBe('ambient');
+    expect(actionForKey(press(' '), 'button')).toBeNull();
+    expect(actionForKey(press(' '), 'menu')).toBeNull();
+    expect(actionForKey(press('f'), 'button')).toBe('ambient');
+  });
+
+  it('leaves letters to a focused weather menu, so typing an option name picks it', () => {
+    // Typing "moonlight" in the menu must not hide the toolbar at the "h".
+    for (const letter of 'moonlight') expect(actionForKey(press(letter), 'menu')).toBeNull();
+    expect(actionForKey(press('F'), 'menu')).toBeNull();
+  });
+
+  it('still cycles the weather with W, and changes the koi count, from the menu', () => {
+    expect(actionForKey(press('w'), 'menu')).toBe('weather');
+    expect(actionForKey(press('+'), 'menu')).toBe('more');
+    expect(actionForKey(press('-'), 'menu')).toBe('fewer');
   });
 
   it('repeats only the count keys while a key is held', () => {
-    expect(actionForKey(press('+', { repeat: true }), false)).toBe('more');
-    expect(actionForKey(press('-', { repeat: true }), false)).toBe('fewer');
-    expect(actionForKey(press('f', { repeat: true }), false)).toBeNull();
-    expect(actionForKey(press('h', { repeat: true }), false)).toBeNull();
-    expect(actionForKey(press('w', { repeat: true }), false)).toBeNull();
-    expect(actionForKey(press(' ', { repeat: true }), false)).toBeNull();
+    expect(actionForKey(press('+', { repeat: true }), 'page')).toBe('more');
+    expect(actionForKey(press('-', { repeat: true }), 'page')).toBe('fewer');
+    expect(actionForKey(press('f', { repeat: true }), 'page')).toBeNull();
+    expect(actionForKey(press('h', { repeat: true }), 'page')).toBeNull();
+    expect(actionForKey(press('w', { repeat: true }), 'page')).toBeNull();
+    expect(actionForKey(press(' ', { repeat: true }), 'page')).toBeNull();
   });
 
   it('ignores every other key', () => {
     for (const key of ['a', 'Enter', 'Escape', 'Tab', 'ArrowUp', 'F11']) {
-      expect(actionForKey(press(key), false)).toBeNull();
+      expect(actionForKey(press(key), 'page')).toBeNull();
     }
   });
 });
