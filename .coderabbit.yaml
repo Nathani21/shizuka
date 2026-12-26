@@ -86,6 +86,13 @@ reviews:
         build. Sunny must stay an identity grade (the pond looks exactly as it
         did before weather). applyGrade runs every frame over every pixel and
         must not allocate. Tests in tests/weather.test.ts.
+    - path: "src/rain.ts"
+      instructions: >-
+        Pure logic. Randomness is passed in. stepRain runs every frame, so
+        it must not allocate; fitRain sizes the arrays when the pond resizes.
+        Rain must be equally heavy at any screen size, and at any frame rate
+        above 10 fps. Below that, the loop's time cap slows the whole pond
+        together, rain included. Tests in tests/rain.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

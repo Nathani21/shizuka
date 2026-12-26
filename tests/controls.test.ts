@@ -25,6 +25,7 @@ describe('actionForKey', () => {
     expect(actionForKey(press('='), 'page')).toBe('more'); // + without Shift
     expect(actionForKey(press('-'), 'page')).toBe('fewer');
     expect(actionForKey(press('w'), 'page')).toBe('weather');
+    expect(actionForKey(press('r'), 'page')).toBe('rain');
   });
 
   it('ignores letter case, so Caps Lock and Shift still work', () => {
@@ -62,6 +63,7 @@ describe('actionForKey', () => {
     expect(actionForKey(press('f', { repeat: true }), 'page')).toBeNull();
     expect(actionForKey(press('h', { repeat: true }), 'page')).toBeNull();
     expect(actionForKey(press('w', { repeat: true }), 'page')).toBeNull();
+    expect(actionForKey(press('r', { repeat: true }), 'page')).toBeNull();
     expect(actionForKey(press(' ', { repeat: true }), 'page')).toBeNull();
   });
 

@@ -3,6 +3,7 @@ import type { KoiColours, Spot } from './families';
 import type { LilyPad, Speck } from './garden';
 import { angleDifference, type Koi } from './koi';
 import type { Minnow } from './minnows';
+import { RIPPLE_SECONDS, type Rain } from './rain';
 
 /** Where shadows fall from each koi, in game pixels (light from the top left). */
 export const SHADOW_OFFSET = { x: 3, y: 4 } as const;
@@ -291,5 +292,35 @@ export function paintMinnows(
     setPixel(out, width, height, Math.floor(f.x + bx * 2), Math.floor(f.y + by * 2), colours.tail);
     setPixel(out, width, height, Math.floor(f.x + bx), Math.floor(f.y + by), colours.head);
     setPixel(out, width, height, Math.floor(f.x), Math.floor(f.y), colours.head);
+  }
+}
+
+/** How strongly a new ripple shows; it fades to nothing as it spreads. */
+export const RIPPLE_STRENGTH = 0.85;
+
+/**
+ * Paints rain ripples: rings one pixel wide that fade as they spread, blended
+ * over whatever is already there. A drop that just landed is a single pixel.
+ */
+export function paintRipples(out: Uint8ClampedArray, width: number, height: number, rain: Rain, colour: Rgb): void {
+  for (let n = 0; n < rain.count; n++) {
+    const progress = rain.age[n] / RIPPLE_SECONDS;
+    const strength = RIPPLE_STRENGTH * (1 - progress);
+    if (strength <= 0) continue;
+    const r = rain.reach[n] * progress;
+    // Measured between pixel centres, so every ring is even all the way round.
+    const cx = Math.floor(rain.x[n]);
+    const cy = Math.floor(rain.y[n]);
+    const box = Math.ceil(r + 0.5);
+    for (let y = Math.max(0, cy - box); y <= Math.min(height - 1, cy + box); y++) {
+      for (let x = Math.max(0, cx - box); x <= Math.min(width - 1, cx + box); x++) {
+        const d = Math.hypot(x - cx, y - cy);
+        if (Math.abs(d - r) >= 0.5) continue;
+        const i = (y * width + x) * 4;
+        out[i] += (colour[0] - out[i]) * strength;
+        out[i + 1] += (colour[1] - out[i + 1]) * strength;
+        out[i + 2] += (colour[2] - out[i + 2]) * strength;
+      }
+    }
   }
 }
