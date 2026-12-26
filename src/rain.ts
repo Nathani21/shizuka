@@ -1,8 +1,7 @@
 import type { Bounds } from './koi';
+import { MAX_STEP_SECONDS } from './loop';
 import type { Random } from './random';
 
-/** Most ripples the pond holds at once; drops past this are skipped. */
-export const MAX_RIPPLES = 256;
 /** How long a ripple spreads before it is gone, in seconds. */
 export const RIPPLE_SECONDS = 0.9;
 /** Drops per second for every 1,000 game pixels of pond, so rain is as heavy on any screen. */
@@ -11,29 +10,62 @@ export const DROPS_PER_1000_PIXELS = 0.8;
 export const MIN_RIPPLE_RADIUS = 3;
 export const MAX_RIPPLE_RADIUS = 7;
 
-/** Every ripple on the water, in fixed arrays so rain never allocates per frame. */
+/** Every ripple on the water, in arrays reused between frames so rain never allocates per frame. */
 export interface Rain {
   /** How many ripples are live; only entries below this count. */
   count: number;
   /** Part of a drop carried over to the next frame. */
   pending: number;
-  readonly x: Float32Array;
-  readonly y: Float32Array;
+  x: Float32Array;
+  y: Float32Array;
   /** Seconds since each drop landed. */
-  readonly age: Float32Array;
+  age: Float32Array;
   /** How far each ripple will spread, in game pixels. */
-  readonly reach: Float32Array;
+  reach: Float32Array;
 }
 
-export function createRain(): Rain {
+function dropsPerSecond(bounds: Bounds): number {
+  return ((bounds.width * bounds.height) / 1000) * DROPS_PER_1000_PIXELS;
+}
+
+/**
+ * Room for every ripple a pond this size can have at once: the drops of one
+ * ripple's lifetime, plus two of the longest frames, since drops arrive a
+ * whole frame at a time.
+ */
+export function rippleCapacity(bounds: Bounds): number {
+  return Math.ceil(dropsPerSecond(bounds) * (RIPPLE_SECONDS + 2 * MAX_STEP_SECONDS)) + 1;
+}
+
+export function createRain(bounds: Bounds): Rain {
+  const room = rippleCapacity(bounds);
   return {
     count: 0,
     pending: 0,
-    x: new Float32Array(MAX_RIPPLES),
-    y: new Float32Array(MAX_RIPPLES),
-    age: new Float32Array(MAX_RIPPLES),
-    reach: new Float32Array(MAX_RIPPLES),
+    x: new Float32Array(room),
+    y: new Float32Array(room),
+    age: new Float32Array(room),
+    reach: new Float32Array(room),
   };
+}
+
+function grown(old: Float32Array, room: number): Float32Array {
+  const bigger = new Float32Array(room);
+  bigger.set(old);
+  return bigger;
+}
+
+/**
+ * Makes room for a bigger pond, keeping the ripples already there. Call it
+ * when the pond changes size, not every frame. Never shrinks.
+ */
+export function fitRain(rain: Rain, bounds: Bounds): void {
+  const room = rippleCapacity(bounds);
+  if (room <= rain.x.length) return;
+  rain.x = grown(rain.x, room);
+  rain.y = grown(rain.y, room);
+  rain.age = grown(rain.age, room);
+  rain.reach = grown(rain.reach, room);
 }
 
 /** Removes every ripple at once. */
@@ -69,10 +101,10 @@ export function stepRain(rain: Rain, bounds: Bounds, random: Random, seconds: nu
     return;
   }
 
-  rain.pending += ((bounds.width * bounds.height) / 1000) * DROPS_PER_1000_PIXELS * seconds;
+  rain.pending += dropsPerSecond(bounds) * seconds;
   const drops = Math.floor(rain.pending);
   rain.pending -= drops;
-  for (let n = 0; n < drops && rain.count < MAX_RIPPLES; n++) {
+  for (let n = 0; n < drops && rain.count < rain.x.length; n++) {
     const i = rain.count++;
     rain.x[i] = random() * bounds.width;
     rain.y[i] = random() * bounds.height;

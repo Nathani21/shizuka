@@ -31,7 +31,7 @@ import {
   type GardenColours,
   type MinnowColours,
 } from './paint';
-import { clearRain, createRain, settleRain, stepRain } from './rain';
+import { clearRain, createRain, fitRain, settleRain, stepRain } from './rain';
 import { seededRandom } from './random';
 import { fitBuffer } from './view';
 import { buildShades, renderWater } from './water';
@@ -122,7 +122,7 @@ const looks: KoiLook[] = [];
 let garden: Garden = { pads: [], duckweed: [] };
 let minnows: Minnow[] = [];
 let raining = false;
-const rain = createRain();
+const rain = createRain(bounds);
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -146,6 +146,7 @@ function resize(): void {
   fitMinnowsInside(minnows, bounds);
   // Lay the plants out again for the new size, the same way as before.
   garden = createGarden(seededRandom(gardenSeed), bounds);
+  fitRain(rain, bounds);
   // A still pond never steps its rain, so spread the ripples over the new size here.
   if (raining && reducedMotion.matches) settleRain(rain, bounds, Math.random);
 }

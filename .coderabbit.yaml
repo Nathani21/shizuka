@@ -89,9 +89,10 @@ reviews:
     - path: "src/rain.ts"
       instructions: >-
         Pure logic. Randomness is passed in. stepRain runs every frame, so
-        ripples live in fixed arrays and it must not allocate. Rain must be
-        equally heavy at any frame rate and screen size. Tests in
-        tests/rain.test.ts.
+        it must not allocate; fitRain sizes the arrays when the pond resizes.
+        Rain must be equally heavy at any screen size, and at any frame rate
+        above 10 fps. Below that, the loop's time cap slows the whole pond
+        together, rain included. Tests in tests/rain.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

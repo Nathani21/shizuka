@@ -6,10 +6,11 @@ import {
   clearRain,
   createRain,
   DROPS_PER_1000_PIXELS,
+  fitRain,
   MAX_RIPPLE_RADIUS,
-  MAX_RIPPLES,
   MIN_RIPPLE_RADIUS,
   RIPPLE_SECONDS,
+  rippleCapacity,
   settleRain,
   stepRain,
   type Rain,
@@ -27,7 +28,7 @@ function run(rain: Rain, seconds: number, raining = true, seed = 1, step = STEP)
 
 /** One ripple at (x, y), part-way through its life. */
 function oneRipple(x: number, y: number, progress: number, reach = 6): Rain {
-  const rain = createRain();
+  const rain = createRain(pond);
   rain.count = 1;
   rain.x[0] = x;
   rain.y[0] = y;
@@ -38,7 +39,7 @@ function oneRipple(x: number, y: number, progress: number, reach = 6): Rain {
 
 describe('stepRain', () => {
   it('does nothing when no time has passed', () => {
-    const rain = createRain();
+    const rain = createRain(pond);
     stepRain(rain, pond, seededRandom(1), 0, true);
     stepRain(rain, pond, seededRandom(1), Number.NaN, true);
     expect(rain.count).toBe(0);
@@ -46,7 +47,7 @@ describe('stepRain', () => {
   });
 
   it('settles at a steady number of ripples', () => {
-    const rain = createRain();
+    const rain = createRain(pond);
     run(rain, 10);
     const expected = DROPS_PER_SECOND * RIPPLE_SECONDS;
     expect(rain.count).toBeGreaterThan(expected * 0.9);
@@ -54,15 +55,15 @@ describe('stepRain', () => {
   });
 
   it('rains as hard at 30 frames per second as at 144', () => {
-    const slow = createRain();
-    const fast = createRain();
+    const slow = createRain(pond);
+    const fast = createRain(pond);
     run(slow, 5, true, 1, 1 / 30);
     run(fast, 5, true, 1, 1 / 144);
     expect(Math.abs(slow.count - fast.count)).toBeLessThanOrEqual(3);
   });
 
   it('keeps every ripple on the pond, in its size range and still alive', () => {
-    const rain = createRain();
+    const rain = createRain(pond);
     run(rain, 10);
     for (let i = 0; i < rain.count; i++) {
       expect(rain.x[i]).toBeGreaterThanOrEqual(0);
@@ -76,7 +77,7 @@ describe('stepRain', () => {
   });
 
   it('lets the last ripples finish after the rain stops', () => {
-    const rain = createRain();
+    const rain = createRain(pond);
     run(rain, 3);
     const before = rain.count;
     run(rain, RIPPLE_SECONDS / 2, false);
@@ -86,17 +87,50 @@ describe('stepRain', () => {
     expect(rain.count).toBe(0);
   });
 
-  it('never holds more ripples than it has room for', () => {
-    const rain = createRain();
-    const random = seededRandom(1);
-    for (let f = 0; f < 120; f++) stepRain(rain, { width: 4000, height: 2000 }, random, STEP, true);
-    expect(rain.count).toBe(MAX_RIPPLES);
+  it('rains as hard on every pond shape, with room for every drop', () => {
+    // 2000x269 is a wide, short window drawn at scale 1.
+    const ponds: Bounds[] = [pond, { width: 168, height: 362 }, { width: 2000, height: 269 }, { width: 7680, height: 260 }];
+    for (const bounds of ponds) {
+      for (const step of [1 / 144, 1 / 60, 0.1]) {
+        const rain = createRain(bounds);
+        const random = seededRandom(1);
+        let most = 0;
+        for (let t = 0; t < 5; t += step) {
+          stepRain(rain, bounds, random, step, true);
+          most = Math.max(most, rain.count);
+        }
+        const expected = ((bounds.width * bounds.height) / 1000) * DROPS_PER_1000_PIXELS * RIPPLE_SECONDS;
+        expect(rain.count).toBeGreaterThan(expected * 0.9);
+        expect(most).toBeLessThan(rippleCapacity(bounds)); // never full, so no drop was skipped
+      }
+    }
+  });
+});
+
+describe('fitRain', () => {
+  it('makes room for a bigger pond and keeps the ripples already there', () => {
+    const wide: Bounds = { width: 2000, height: 269 };
+    const rain = createRain(pond);
+    run(rain, 2);
+    const count = rain.count;
+    const xs = [...rain.x.slice(0, count)];
+    fitRain(rain, wide);
+    expect(rain.count).toBe(count);
+    expect([...rain.x.slice(0, count)]).toEqual(xs);
+    for (const list of [rain.x, rain.y, rain.age, rain.reach]) expect(list.length).toBe(rippleCapacity(wide));
+  });
+
+  it('keeps the same arrays when they are already big enough', () => {
+    const rain = createRain(pond);
+    const before = rain.x;
+    fitRain(rain, { width: 100, height: 100 });
+    expect(rain.x).toBe(before);
   });
 });
 
 describe('settleRain and clearRain', () => {
   it('fills the pond at once with ripples of many ages', () => {
-    const rain = createRain();
+    const rain = createRain(pond);
     settleRain(rain, pond, seededRandom(1));
     expect(rain.count).toBeGreaterThan(DROPS_PER_SECOND * RIPPLE_SECONDS * 0.8);
     const ages = rain.age.slice(0, rain.count);
@@ -105,7 +139,7 @@ describe('settleRain and clearRain', () => {
   });
 
   it('starts over instead of piling up', () => {
-    const rain = createRain();
+    const rain = createRain(pond);
     settleRain(rain, pond, seededRandom(1));
     const once = rain.count;
     settleRain(rain, pond, seededRandom(1));
