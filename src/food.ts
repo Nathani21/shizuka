@@ -22,8 +22,11 @@ export const BITE_DISTANCE = 3;
 const SPREAD = 6;
 const EDGE_GAP = 2;
 
+/** Keeps a position on the pond, a little in from the edge where there's room for that. */
 function inside(value: number, size: number): number {
-  return Math.min(Math.max(EDGE_GAP, size - 1 - EDGE_GAP), Math.max(EDGE_GAP, value));
+  const last = Math.max(0, size - 1);
+  const gap = Math.min(EDGE_GAP, last / 2);
+  return Math.min(last - gap, Math.max(gap, value));
 }
 
 /** Drops a few pellets around a point, always inside the pond. */

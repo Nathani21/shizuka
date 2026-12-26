@@ -61,6 +61,20 @@ describe('dropFood', () => {
     }
   });
 
+  it('keeps pellets on ponds only a few pixels wide', () => {
+    for (const size of [1, 2, 3, 4, 5, 6]) {
+      const food: Pellet[] = [];
+      dropFood(food, { x: 10, y: 10 }, { width: size, height: size }, seededRandom(size));
+      dropFood(food, { x: -10, y: -10 }, { width: size, height: size }, seededRandom(size));
+      for (const p of food) {
+        for (const v of [p.x, p.y]) {
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(size - 1);
+        }
+      }
+    }
+  });
+
   it('replaces the oldest pellets when there are too many', () => {
     const food: Pellet[] = [{ x: 50, y: 50, age: 5 }];
     for (let n = 0; n < 20; n++) dropFood(food, { x: 100, y: 90 }, pond, seededRandom(n));

@@ -345,9 +345,9 @@ window.addEventListener('keydown', (event) => {
 });
 
 // A tap on the pond feeds the koi there. With the bar hidden there's no button
-// to bring it back, so then the tap does that instead.
-canvas.addEventListener('pointerdown', (event) => {
-  if (!event.isPrimary || event.button !== 0) return;
+// to bring it back, so then the tap does that instead. 'click' rather than
+// 'pointerdown', because the browser doesn't send it for a swipe or a pinch.
+canvas.addEventListener('click', (event) => {
   if (ui.hidden) applyUi(showUi());
   else feed(screenToPond(event.clientX, event.clientY, canvas.getBoundingClientRect(), canvas));
 });
