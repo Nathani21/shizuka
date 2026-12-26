@@ -93,6 +93,11 @@ reviews:
         Rain must be equally heavy at any screen size, and at any frame rate
         above 10 fps. Below that, the loop's time cap slows the whole pond
         together, rain included. Tests in tests/rain.test.ts.
+    - path: "src/food.ts"
+      instructions: >-
+        Pure logic. Randomness is passed in. Food must always land where a koi
+        can reach it, and uneaten food must go away in the end. Tests in
+        tests/food.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitBuffer, TARGET_SHORT_SIDE } from '../src/view';
+import { fitBuffer, screenToPond, TARGET_SHORT_SIDE } from '../src/view';
 
 describe('fitBuffer', () => {
   it('gives a 320x180 buffer on common 16:9 screens', () => {
@@ -72,5 +72,19 @@ describe('fitBuffer', () => {
   it('uses 180 as the default short side', () => {
     expect(TARGET_SHORT_SIDE).toBe(180);
     expect(fitBuffer(800, 600, 1, 300)).toEqual({ width: 400, height: 300, scale: 2 });
+  });
+});
+
+describe('screenToPond', () => {
+  const buffer = { width: 320, height: 180 };
+
+  it('turns a screen position into game pixels', () => {
+    const canvas = { left: 0, top: 0, width: 1280, height: 720 };
+    expect(screenToPond(640, 360, canvas, buffer)).toEqual({ x: 160, y: 90 });
+  });
+
+  it('allows for a canvas that hangs off the screen', () => {
+    const canvas = { left: -4, top: -2, width: 1280, height: 720 };
+    expect(screenToPond(0, 0, canvas, buffer)).toEqual({ x: 1, y: 0.5 });
   });
 });

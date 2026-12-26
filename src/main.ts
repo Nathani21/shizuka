@@ -15,8 +15,9 @@ import {
   type UiState,
 } from './controls';
 import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
+import { dropFood, fitFoodInside, nearestPellet, stepFood, type Pellet } from './food';
 import { createGarden, type Garden } from './garden';
-import { createKoi, fitKoiInside, scatterKoi, steerKoi, type Bounds, type Koi } from './koi';
+import { createKoi, fitKoiInside, scatterKoi, steerKoi, type Bounds, type Koi, type Point } from './koi';
 import { frameSeconds } from './loop';
 import { createMinnows, fitMinnowsInside, scatterMinnows, stepMinnows, type Minnow } from './minnows';
 import {
@@ -24,16 +25,18 @@ import {
   markKoiShadow,
   markPadShadow,
   paintDuckweed,
+  paintFood,
   paintKoi,
   paintMinnows,
   paintPad,
   paintRipples,
+  type FoodColours,
   type GardenColours,
   type MinnowColours,
 } from './paint';
 import { clearRain, createRain, fitRain, settleRain, stepRain } from './rain';
 import { seededRandom } from './random';
-import { fitBuffer } from './view';
+import { fitBuffer, screenToPond } from './view';
 import { buildShades, renderWater } from './water';
 import {
   applyGrade,
@@ -73,6 +76,7 @@ const moreButton = byId<HTMLButtonElement>('more-koi');
 const countOutput = byId<HTMLOutputElement>('koi-count');
 const toolbar = byId<HTMLElement>('toolbar');
 const weatherSelect = byId<HTMLSelectElement>('weather');
+const feedButton = byId<HTMLButtonElement>('feed-button');
 const rainButton = byId<HTMLButtonElement>('rain-button');
 
 /** How long one weather takes to fade into the next. */
@@ -106,6 +110,7 @@ const minnowColours: MinnowColours = {
 const gardenSeed = Math.floor(Math.random() * 2 ** 32);
 
 const rippleColour = hexToRgb('#e4f7ee');
+const foodColours: FoodColours = { top: hexToRgb('#f0b25e'), bottom: hexToRgb('#9a5a26') };
 
 // Visitors who ask for less motion get a still pond.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -121,6 +126,9 @@ const school: Koi[] = [];
 const looks: KoiLook[] = [];
 let garden: Garden = { pads: [], duckweed: [] };
 let minnows: Minnow[] = [];
+/** The motion setting the pond was last suited to. */
+let motionApplied = reducedMotion.matches;
+const food: Pellet[] = [];
 let raining = false;
 const rain = createRain(bounds);
 
@@ -146,13 +154,17 @@ function resize(): void {
   fitMinnowsInside(minnows, bounds);
   // Lay the plants out again for the new size, the same way as before.
   garden = createGarden(seededRandom(gardenSeed), bounds);
+  fitFoodInside(food, bounds);
   fitRain(rain, bounds);
   // A still pond never steps its rain, so spread the ripples over the new size here.
   if (raining && reducedMotion.matches) settleRain(rain, bounds, Math.random);
 }
 
 function update(seconds: number): void {
-  for (const koi of school) steerKoi(koi, school, bounds, Math.random, seconds);
+  for (const koi of school) {
+    steerKoi(koi, school, bounds, Math.random, seconds, nearestPellet(food, koi.body[0]));
+  }
+  stepFood(food, school, seconds);
   stepMinnows(minnows, school, bounds, Math.random, seconds);
   stepRain(rain, bounds, Math.random, seconds, raining);
 }
@@ -173,6 +185,11 @@ function setWeather(next: Weather): void {
   weatherSelect.value = next;
   // Start from the look on screen now, so changing again mid-fade doesn't jump.
   fade = { from: look, to: WEATHER_LOOKS[next], startMs: performance.now() };
+}
+
+/** Drops food for the koi. With reduced motion they stay still and couldn't eat it, so nothing falls. */
+function feed(at: Point): void {
+  if (!reducedMotion.matches) dropFood(food, at, bounds, Math.random);
 }
 
 /** Rain on or off. With reduced motion it shows as a still picture of ripples. */
@@ -202,12 +219,17 @@ function draw(): void {
   applyShadow(data, shadowMask);
   for (const pad of garden.pads) paintPad(data, width, height, pad, gardenColours);
   paintDuckweed(data, width, height, garden.duckweed, gardenColours);
+  // Food floats on top, so it can be seen wherever it lands.
+  paintFood(data, width, height, food, foodColours);
   // The weather's colour wash goes over everything, koi and plants included.
   if (!gradeChangesNothing) applyGrade(data, gradeTable);
   ctx.putImageData(image, 0, 0);
 }
 
 function frame(nowMs: number): void {
+  // Checked here because the setting's 'change' event doesn't reliably arrive
+  // in Chromium when the setting is also read every frame.
+  if (reducedMotion.matches !== motionApplied) applyMotionSetting();
   if (!reducedMotion.matches) {
     const seconds = frameSeconds(lastFrameMs, nowMs);
     elapsed += seconds;
@@ -283,6 +305,10 @@ function run(action: Action): void {
     case 'weather':
       setWeather(nextWeather(weather));
       break;
+    case 'feed':
+      // From the button or key there is no point to aim at, so pick one.
+      feed({ x: Math.random() * bounds.width, y: Math.random() * bounds.height });
+      break;
     case 'rain':
       setRain(!raining);
       break;
@@ -292,6 +318,7 @@ function run(action: Action): void {
 ambientButton.addEventListener('click', () => run('ambient'));
 hideButton.addEventListener('click', () => run('hide'));
 scatterButton.addEventListener('click', () => run('scatter'));
+feedButton.addEventListener('click', () => run('feed'));
 rainButton.addEventListener('click', () => run('rain'));
 fewerButton.addEventListener('click', () => run('fewer'));
 moreButton.addEventListener('click', () => run('more'));
@@ -317,9 +344,12 @@ window.addEventListener('keydown', (event) => {
   run(action);
 });
 
-// With the bar hidden there's no button to bring it back, so a tap on the pond does.
-canvas.addEventListener('pointerdown', () => {
+// A tap on the pond feeds the koi there. With the bar hidden there's no button
+// to bring it back, so then the tap does that instead.
+canvas.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || event.button !== 0) return;
   if (ui.hidden) applyUi(showUi());
+  else feed(screenToPond(event.clientX, event.clientY, canvas.getBoundingClientRect(), canvas));
 });
 
 document.addEventListener('fullscreenchange', () => {
@@ -327,8 +357,15 @@ document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && ui.ambient) applyUi(showUi());
 });
 
-// If the motion setting changes while the page is open, redo the rain to suit it.
-reducedMotion.addEventListener('change', () => setRain(raining));
+/** Suits the pond to the visitor's motion setting: still rain, and no feeding, if they ask for less. */
+function applyMotionSetting(): void {
+  motionApplied = reducedMotion.matches;
+  feedButton.disabled = reducedMotion.matches;
+  if (reducedMotion.matches) food.length = 0;
+  setRain(raining);
+}
+
+applyMotionSetting();
 
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
