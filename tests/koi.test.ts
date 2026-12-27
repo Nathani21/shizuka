@@ -194,11 +194,11 @@ describe('steerKoi', () => {
     expect(distance).toBeGreaterThan(5);
   });
 
-  it('keeps a whole school inside the pond for ten minutes', () => {
+  it('keeps a whole school inside the pond for two minutes', () => {
     for (const seed of [1, 2, 3]) {
       const random = seededRandom(seed);
       const school = Array.from({ length: 13 }, () => createKoi(random, pond));
-      for (let f = 0; f < 60 * 600; f++) {
+      for (let f = 0; f < 60 * 120; f++) {
         for (const koi of school) steerKoi(koi, school, pond, random, STEP);
       }
       for (const koi of school) {

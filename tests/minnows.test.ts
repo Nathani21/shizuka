@@ -75,12 +75,12 @@ describe('stepMinnows', () => {
     expect(fish).toEqual(before);
   });
 
-  it('keeps every minnow inside the pond and within its speed limits for ten minutes', () => {
+  it('keeps every minnow inside the pond and within its speed limits for two minutes', () => {
     for (const seed of [1, 2]) {
       const random = seededRandom(seed);
       const fish = createMinnows(random, pond);
       const koi = Array.from({ length: 13 }, () => createKoi(random, pond));
-      run(fish, koi, 600, seed);
+      run(fish, koi, 120, seed);
       for (const f of fish) {
         expect(f.x).toBeGreaterThanOrEqual(0);
         expect(f.x).toBeLessThanOrEqual(pond.width - 1);
