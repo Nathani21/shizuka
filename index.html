@@ -9,34 +9,60 @@
   <body>
     <canvas id="pond" role="img" aria-label="A pixel-art koi pond"></canvas>
 
-    <nav class="toolbar" id="toolbar" aria-label="Pond controls">
-      <button type="button" id="ambient-button" aria-pressed="false" aria-keyshortcuts="F">
-        Ambient<kbd aria-hidden="true">F</kbd>
-      </button>
-      <button type="button" id="hide-button" aria-keyshortcuts="H">
-        Hide UI<kbd aria-hidden="true">H</kbd>
-      </button>
-      <button type="button" id="scatter-button" aria-keyshortcuts="Space">
-        Scatter<kbd aria-hidden="true">Space</kbd>
-      </button>
-      <button type="button" id="feed-button" aria-keyshortcuts="E">
-        Feed<kbd aria-hidden="true">E</kbd>
-      </button>
-      <label class="weather">
-        <span class="visually-hidden">Weather</span>
-        <select id="weather" aria-keyshortcuts="W"></select>
-        <kbd aria-hidden="true">W</kbd>
-      </label>
-      <button type="button" id="rain-button" aria-pressed="false" aria-keyshortcuts="R">
-        Rain<kbd aria-hidden="true">R</kbd>
-      </button>
-      <div class="koi-count" role="group" aria-label="Number of koi">
-        <button type="button" id="fewer-koi" aria-label="Fewer koi" aria-keyshortcuts="-">−</button>
-        <output id="koi-count" aria-live="polite">13</output>
-        <span aria-hidden="true">koi</span>
-        <button type="button" id="more-koi" aria-label="More koi" aria-keyshortcuts="Plus =">+</button>
-      </div>
-    </nav>
+    <div class="dock">
+      <nav class="toolbar" id="toolbar" aria-label="Pond controls">
+        <button type="button" id="ambient-button" aria-pressed="false" aria-keyshortcuts="F">
+          Ambient<kbd aria-hidden="true">F</kbd>
+        </button>
+        <button type="button" id="hide-button" aria-keyshortcuts="H">
+          Hide UI<kbd aria-hidden="true">H</kbd>
+        </button>
+        <button type="button" id="scatter-button" aria-keyshortcuts="Space">
+          Scatter<kbd aria-hidden="true">Space</kbd>
+        </button>
+        <button type="button" id="feed-button" aria-keyshortcuts="E">
+          Feed<kbd aria-hidden="true">E</kbd>
+        </button>
+        <label class="weather">
+          <span class="visually-hidden">Weather</span>
+          <select id="weather" aria-keyshortcuts="W"></select>
+          <kbd aria-hidden="true">W</kbd>
+        </label>
+        <button type="button" id="rain-button" aria-pressed="false" aria-keyshortcuts="R">
+          Rain<kbd aria-hidden="true">R</kbd>
+        </button>
+        <div class="koi-count" role="group" aria-label="Number of koi">
+          <button type="button" id="fewer-koi" aria-label="Fewer koi" aria-keyshortcuts="-">−</button>
+          <output id="koi-count" aria-live="polite">13</output>
+          <span aria-hidden="true">koi</span>
+          <button type="button" id="more-koi" aria-label="More koi" aria-keyshortcuts="Plus =">+</button>
+        </div>
+        <button
+          type="button"
+          id="settings-button"
+          aria-expanded="false"
+          aria-controls="settings-panel"
+          aria-keyshortcuts="S"
+        >
+          Settings<kbd aria-hidden="true">S</kbd>
+        </button>
+      </nav>
+
+      <section class="settings" id="settings-panel" aria-labelledby="settings-title" hidden>
+        <h2 id="settings-title">Settings</h2>
+        <label for="pads">Lily pads</label>
+        <input type="range" id="pads" />
+        <output id="pads-value" for="pads"></output>
+        <label for="flowers">Lotus flowers</label>
+        <input type="range" id="flowers" />
+        <output id="flowers-value" for="flowers"></output>
+        <label for="duckweed">Duckweed</label>
+        <input type="range" id="duckweed" />
+        <output id="duckweed-value" for="duckweed"></output>
+        <p id="settings-note" role="status"></p>
+        <button type="button" id="reset-button">Reset everything</button>
+      </section>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -19,16 +19,30 @@ body {
   touch-action: manipulation;
 }
 
-/* The bar lets clicks through its empty gaps to the pond; only its controls catch them. */
-.toolbar {
+/* Holds the toolbar, with the settings panel above it however many rows the bar takes. */
+.dock {
   position: fixed;
   left: 50%;
   bottom: max(16px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  box-sizing: border-box;
-  /* Without this, left: 50% leaves the bar only half the screen to lay out in. */
+  /* Without this, left: 50% leaves the dock only half the screen to lay out in. */
   width: max-content;
   max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  color: #dff5ea;
+  font: 13px/1 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  pointer-events: none;
+}
+
+/* The bar lets clicks through its empty gaps to the pond; only its controls catch them. */
+.toolbar {
+  box-sizing: border-box;
+  flex: none;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -39,9 +53,6 @@ body {
   border-radius: 10px;
   background: rgb(8 24 19 / 0.72);
   backdrop-filter: blur(4px);
-  color: #dff5ea;
-  font: 13px/1 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  pointer-events: none;
   transition: opacity 0.3s, visibility 0.3s;
 }
 
@@ -88,7 +99,7 @@ body {
   outline-offset: 2px;
 }
 
-.toolbar button {
+.dock button {
   min-height: 36px;
   padding: 8px 10px;
   border: 1px solid rgb(255 255 255 / 0.12);
@@ -99,11 +110,12 @@ body {
   cursor: pointer;
 }
 
-.toolbar button:hover:not(:disabled) {
+.dock button:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.12);
 }
 
-.toolbar button:focus-visible {
+.dock button:focus-visible,
+.settings input:focus-visible {
   outline: 2px solid #9ff0c6;
   outline-offset: 2px;
 }
@@ -113,7 +125,8 @@ body {
   cursor: default;
 }
 
-.toolbar button[aria-pressed='true'] {
+.toolbar button[aria-pressed='true'],
+.toolbar button[aria-expanded='true'] {
   background: rgb(159 240 198 / 0.22);
 }
 
@@ -138,13 +151,65 @@ body {
   text-align: center;
 }
 
+/* One row per setting: name, slider, value. */
+.settings {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: 100%;
+  /* Scrolls on screens too short for it, such as a phone held sideways. */
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: auto 1fr 3ch;
+  align-items: center;
+  gap: 12px 10px;
+  padding: 14px;
+  border: 1px solid rgb(159 240 198 / 0.18);
+  border-radius: 10px;
+  background: rgb(8 24 19 / 0.88);
+  pointer-events: auto;
+}
+
+/* display: grid would otherwise win over the hidden attribute. */
+.settings[hidden] {
+  display: none;
+}
+
+.settings h2,
+.settings p,
+.settings button {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.settings h2 {
+  font-size: 14px;
+}
+
+.settings p {
+  line-height: 1.4;
+  opacity: 0.75;
+}
+
+.settings input {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  accent-color: #9ff0c6;
+}
+
+.settings output {
+  text-align: right;
+}
+
 /* Hidden, not just transparent, so its buttons can't be tabbed to or clicked. */
 body.ui-hidden .toolbar {
   opacity: 0;
   visibility: hidden;
 }
 
-/* Narrow phones: tighter buttons so the whole bar fits on one row. */
+/* Narrow phones: tighter buttons so the bar fits on two rows. */
 @media (max-width: 480px) {
   .toolbar {
     gap: 4px;
@@ -154,7 +219,7 @@ body.ui-hidden .toolbar {
 
   .toolbar button,
   .toolbar select {
-    padding: 8px 7px;
+    padding: 8px 6px;
   }
 
   .koi-count {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createGarden, DEFAULT_AMOUNTS, PAD_GAP, type Garden } from '../src/garden';
+import { createGarden, DEFAULT_AMOUNTS, PAD_GAP, type Garden, type GardenAmounts } from '../src/garden';
 import type { Bounds } from '../src/koi';
 import { seededRandom } from '../src/random';
+import { PLANT_RANGES } from '../src/settings';
 
 const pond: Bounds = { width: 320, height: 180 };
 
@@ -63,17 +64,15 @@ describe('createGarden', () => {
     expect(average).toBeGreaterThan(DEFAULT_AMOUNTS.pads * 0.8);
   });
 
-  it('puts flowers on the biggest pads, within the pad', () => {
+  it('puts one flower on each of the first pads, within the pad', () => {
     for (const { pads } of gardens(30)) {
-      const withFlower = pads.filter((p) => p.flower);
-      expect(withFlower.length).toBe(Math.min(DEFAULT_AMOUNTS.flowers, pads.length));
-      const smallestFlowered = Math.min(...withFlower.map((p) => p.radius));
-      for (const pad of pads) if (!pad.flower) expect(pad.radius).toBeLessThanOrEqual(smallestFlowered);
-      for (const pad of withFlower) {
-        const flower = pad.flower!;
-        expect(Math.hypot(flower.dx, flower.dy)).toBeLessThanOrEqual(pad.radius * 0.3);
-        expect([5, 6]).toContain(flower.petals);
-      }
+      const flowered = Math.min(DEFAULT_AMOUNTS.flowers, pads.length);
+      pads.forEach((pad, i) => {
+        expect(pad.flower !== null).toBe(i < flowered);
+        if (!pad.flower) return;
+        expect(Math.hypot(pad.flower.dx, pad.flower.dy)).toBeLessThanOrEqual(pad.radius * 0.3);
+        expect([5, 6]).toContain(pad.flower.petals);
+      });
     }
   });
 
@@ -88,6 +87,37 @@ describe('createGarden', () => {
   it('gives up on duckweed that keeps landing off a tiny pond, without hanging', () => {
     const tiny = createGarden(seededRandom(3), { width: 4, height: 3 }, { pads: 0, flowers: 0, duckweed: 50 });
     expect(tiny.duckweed.length).toBeLessThanOrEqual(50);
+  });
+
+  it('moves nothing else when the amount of one plant changes', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const make = (amounts: Partial<GardenAmounts>) =>
+        createGarden(seededRandom(seed), pond, { ...DEFAULT_AMOUNTS, ...amounts });
+      const few = make({ pads: 5 });
+      const many = make({ pads: 15 });
+      expect(many.pads.slice(0, few.pads.length)).toEqual(few.pads);
+      expect(many.duckweed).toEqual(few.duckweed);
+      const plain = make({ flowers: 2 }).pads.map((p) => p.flower);
+      const bloom = make({ flowers: 6 }).pads.map((p) => p.flower);
+      expect(bloom.slice(0, 2)).toEqual(plain.slice(0, 2));
+      const sparse = make({ duckweed: 40 });
+      const thick = make({ duckweed: 200 });
+      expect(thick.duckweed.slice(0, 40)).toEqual(sparse.duckweed);
+      expect(thick.pads).toEqual(sparse.pads);
+    }
+  });
+
+  it('keeps getting fuller up to the most pads the settings allow', () => {
+    const average = (pads: number): number => {
+      let total = 0;
+      for (let seed = 0; seed < 50; seed++) {
+        total += createGarden(seededRandom(seed), pond, { ...DEFAULT_AMOUNTS, pads }).pads.length;
+      }
+      return total / 50;
+    };
+    const most = PLANT_RANGES.pads.max;
+    expect(average(most)).toBeGreaterThan(most * 0.85);
+    expect(average(most)).toBeGreaterThan(average(15));
   });
 
   it('grows nothing when asked for nothing', () => {

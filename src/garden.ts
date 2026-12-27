@@ -1,5 +1,5 @@
 import type { Bounds } from './koi';
-import type { Random } from './random';
+import { seededRandom, type Random } from './random';
 
 /** A lotus flower sitting on a lily pad. */
 export interface Flower {
@@ -47,6 +47,8 @@ export const DEFAULT_AMOUNTS: GardenAmounts = { pads: 10, flowers: 3, duckweed: 
 
 /** Pads gather in this many clusters near the edges. */
 const CLUSTERS = 3;
+/** Every this many pads get clusters of their own, since more wouldn't fit in the first ones. */
+const PADS_PER_GROUP = 10;
 /** Smallest gap between two pads, in game pixels. */
 export const PAD_GAP = 0.5;
 const MIN_PAD_RADIUS = 5;
@@ -95,31 +97,41 @@ function overlaps(pads: readonly LilyPad[], x: number, y: number, radius: number
  * always give the same garden, so it can be rebuilt when the window resizes.
  */
 export function createGarden(random: Random, bounds: Bounds, amounts: GardenAmounts = DEFAULT_AMOUNTS): Garden {
+  // Each plant gets its own random numbers, so changing the amount of one
+  // doesn't move the others.
+  const fork = (): Random => seededRandom(Math.floor(random() * 2 ** 32));
+  const clusterRandom = fork();
+  const padRandom = fork();
+  const flowerRandom = fork();
+  const duckweedRandom = fork();
+
+  const groups = Math.max(1, Math.ceil(amounts.pads / PADS_PER_GROUP));
   const clusters: Cluster[] = [];
-  for (let i = 0; i < CLUSTERS; i++) clusters.push(clusterCentre(random, bounds));
+  for (let i = 0; i < CLUSTERS * groups; i++) clusters.push(clusterCentre(clusterRandom, bounds));
 
   const pads: LilyPad[] = [];
   for (let n = 0; n < amounts.pads; n++) {
+    const group = Math.floor(n / PADS_PER_GROUP) * CLUSTERS;
     for (let attempt = 0; attempt < TRIES_PER_PAD; attempt++) {
-      const cluster = clusters[Math.floor(random() * CLUSTERS)];
-      const radius = MIN_PAD_RADIUS + random() * (MAX_PAD_RADIUS - MIN_PAD_RADIUS);
-      const { dx, dy } = scatter(random, 30);
+      const cluster = clusters[group + Math.floor(padRandom() * CLUSTERS)];
+      const radius = MIN_PAD_RADIUS + padRandom() * (MAX_PAD_RADIUS - MIN_PAD_RADIUS);
+      const { dx, dy } = scatter(padRandom, 30);
       const x = cluster.x + dx;
       const y = cluster.y + dy;
       // The pad's centre stays on screen; its edge may hang off it.
       if (x < 0 || x > bounds.width || y < 0 || y > bounds.height) continue;
       if (overlaps(pads, x, y, radius)) continue;
-      pads.push({ x, y, radius, slit: random() * Math.PI * 2, tone: random() < 0.5 ? 0 : 1, flower: null });
+      pads.push({ x, y, radius, slit: padRandom() * Math.PI * 2, tone: padRandom() < 0.5 ? 0 : 1, flower: null });
       break;
     }
   }
 
-  // Flowers go on the biggest pads, so they have room.
-  const bySize = [...pads].sort((a, b) => b.radius - a.radius);
-  for (let n = 0; n < Math.min(amounts.flowers, bySize.length); n++) {
-    const pad = bySize[n];
-    const { dx, dy } = scatter(random, pad.radius * 0.3);
-    pad.flower = { petals: 5 + Math.floor(random() * 2), turn: random() * Math.PI * 2, dx, dy };
+  // Flowers go on the first pads placed. New pads come after those, so adding
+  // some never moves a flower. Even the smallest pad has room for one.
+  for (let n = 0; n < Math.min(amounts.flowers, pads.length); n++) {
+    const pad = pads[n];
+    const { dx, dy } = scatter(flowerRandom, pad.radius * 0.3);
+    pad.flower = { petals: 5 + Math.floor(flowerRandom() * 2), turn: flowerRandom() * Math.PI * 2, dx, dy };
   }
 
   // Specks that land off screen or on a pixel that already has one are thrown
@@ -129,15 +141,15 @@ export function createGarden(random: Random, bounds: Bounds, amounts: GardenAmou
   const taken = new Set<number>();
   const budget = amounts.duckweed * TRIES_PER_SPECK;
   for (let attempt = 0; attempt < budget && duckweed.length < amounts.duckweed; attempt++) {
-    const cluster = clusters[Math.floor(random() * CLUSTERS)];
-    const { dx, dy } = scatter(random, 45);
+    const cluster = clusters[Math.floor(duckweedRandom() * CLUSTERS)];
+    const { dx, dy } = scatter(duckweedRandom, 45);
     const x = Math.round(cluster.x + dx);
     const y = Math.round(cluster.y + dy);
     if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) continue;
     const key = y * bounds.width + x;
     if (taken.has(key)) continue;
     taken.add(key);
-    duckweed.push({ x, y, tone: random() < 0.6 ? 0 : 1 });
+    duckweed.push({ x, y, tone: duckweedRandom() < 0.6 ? 0 : 1 });
   }
 
   return { pads, duckweed };
