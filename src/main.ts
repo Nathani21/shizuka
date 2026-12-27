@@ -306,10 +306,14 @@ function showSaveNote(works: boolean): void {
     : "This browser isn't letting the pond save, so changes last until you leave.";
 }
 
+/** True while the last change couldn't be saved, even if storage works again since. */
+let changeLost = false;
+
 /** Saves the pond as it is now. Only call it after a change, or it could undo one from another tab. */
 function save(): void {
   const settings: Settings = { koi: school.length, weather, rain: raining, plants };
-  showSaveNote(saveSettings(storage, settings));
+  changeLost = !saveSettings(storage, settings);
+  showSaveNote(!changeLost);
 }
 
 function setPlants(next: GardenAmounts): void {
@@ -326,7 +330,7 @@ function setSettingsOpen(open: boolean): void {
   if (!open && settingsPanel.contains(document.activeElement)) settingsButton.focus();
   settingsPanel.hidden = !open;
   settingsButton.setAttribute('aria-expanded', String(open));
-  if (open) showSaveNote(canSave(storage));
+  if (open) showSaveNote(!changeLost && canSave(storage));
 }
 
 function resetEverything(): void {
