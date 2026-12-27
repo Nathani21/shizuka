@@ -40,25 +40,43 @@ export function createPlayer(random: Random): Player {
     return gain;
   }
 
-  const gains: Record<SoundName, GainNode> = {
-    water: start(waterLoop(audio.sampleRate, random)),
-    rain: start(rainLoop(audio.sampleRate, random)),
-  };
+  let gains: Record<SoundName, GainNode>;
+  try {
+    gains = {
+      water: start(waterLoop(audio.sampleRate, random)),
+      rain: start(rainLoop(audio.sampleRate, random)),
+    };
+  } catch (error) {
+    // Otherwise it would run on silently, and each new try would add another.
+    audio.close().catch(() => {});
+    throw error;
+  }
   let audible = false;
-  let rest: number | undefined;
+  let rest: ReturnType<typeof setTimeout> | undefined;
 
   function wake(): void {
     if (audible && audio.state !== 'running') audio.resume().catch(() => {});
   }
 
+  function goToRest(): void {
+    rest = undefined;
+    // Suspending takes a moment. If the sound came back on meanwhile, wake again.
+    audio.suspend().then(wake).catch(() => {});
+  }
+
   return {
     setLevels(levels) {
       audible = levels.water > 0 || levels.rain > 0;
-      window.clearTimeout(rest);
-      wake();
+      if (audible) {
+        clearTimeout(rest);
+        rest = undefined;
+        wake();
+      } else {
+        // Keeps a rest that is already on its way, rather than putting it off.
+        rest ??= setTimeout(goToRest, SILENT_AFTER_MS);
+      }
       gains.water.gain.setTargetAtTime(levels.water, audio.currentTime, FADE_SECONDS);
       gains.rain.gain.setTargetAtTime(levels.rain, audio.currentTime, FADE_SECONDS);
-      if (!audible) rest = window.setTimeout(() => void audio.suspend().catch(() => {}), SILENT_AFTER_MS);
     },
     wake,
   };
