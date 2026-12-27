@@ -98,6 +98,11 @@ reviews:
         Pure logic. Randomness is passed in. Food must always land where a koi
         can reach it, and uneaten food must go away in the end. Tests in
         tests/food.test.ts.
+    - path: "src/settings.ts"
+      instructions: >-
+        Saved data is untrusted: check every field, and let a bad one fall back
+        to its default without losing the rest. Storage can throw, so only
+        touch it inside try/catch. Tests in tests/settings.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

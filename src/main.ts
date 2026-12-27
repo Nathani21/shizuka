@@ -3,7 +3,6 @@ import { hexToRgb } from './color';
 import {
   actionForKey,
   clampKoiCount,
-  DEFAULT_KOI,
   MAX_KOI,
   MIN_KOI,
   showUi,
@@ -16,7 +15,7 @@ import {
 } from './controls';
 import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
 import { dropFood, fitFoodInside, nearestPellet, stepFood, type Pellet } from './food';
-import { createGarden, type Garden } from './garden';
+import { createGarden, type Garden, type GardenAmounts } from './garden';
 import { createKoi, fitKoiInside, scatterKoi, steerKoi, type Bounds, type Koi, type Point } from './koi';
 import { frameSeconds } from './loop';
 import { createMinnows, fitMinnowsInside, scatterMinnows, stepMinnows, type Minnow } from './minnows';
@@ -36,6 +35,7 @@ import {
 } from './paint';
 import { clearRain, createRain, fitRain, settleRain, stepRain } from './rain';
 import { seededRandom } from './random';
+import { clampPlant, defaultSettings, loadSettings, PLANT_RANGES, saveSettings, type Settings } from './settings';
 import { fitBuffer, screenToPond } from './view';
 import { buildShades, renderWater } from './water';
 import {
@@ -78,11 +78,25 @@ const toolbar = byId<HTMLElement>('toolbar');
 const weatherSelect = byId<HTMLSelectElement>('weather');
 const feedButton = byId<HTMLButtonElement>('feed-button');
 const rainButton = byId<HTMLButtonElement>('rain-button');
+const settingsButton = byId<HTMLButtonElement>('settings-button');
+const settingsPanel = byId<HTMLElement>('settings-panel');
+const settingsNote = byId<HTMLElement>('settings-note');
+const resetButton = byId<HTMLButtonElement>('reset-button');
+/** Each plant's slider and the number beside it. */
+const plantControls: Record<keyof GardenAmounts, { slider: HTMLInputElement; value: HTMLOutputElement }> = {
+  pads: { slider: byId<HTMLInputElement>('pads'), value: byId<HTMLOutputElement>('pads-value') },
+  flowers: { slider: byId<HTMLInputElement>('flowers'), value: byId<HTMLOutputElement>('flowers-value') },
+  duckweed: { slider: byId<HTMLInputElement>('duckweed'), value: byId<HTMLOutputElement>('duckweed-value') },
+};
+const PLANTS = Object.keys(plantControls) as (keyof GardenAmounts)[];
+
+const storage = (): Storage => window.localStorage;
+const saved = loadSettings(storage);
 
 /** How long one weather takes to fade into the next. */
 const WEATHER_FADE_MS = 1500;
 
-let weather: Weather = 'sunny';
+let weather: Weather = saved.weather;
 let look: WeatherLook = WEATHER_LOOKS[weather];
 let shades = buildShades(look.water);
 let gradeTable = buildGrade(look.grade);
@@ -124,13 +138,19 @@ const bounds: Bounds = { width: 1, height: 1 };
 const school: Koi[] = [];
 /** Each koi's family and pattern, at the same index as in `school`. */
 const looks: KoiLook[] = [];
+let plants: GardenAmounts = saved.plants;
 let garden: Garden = { pads: [], duckweed: [] };
 let minnows: Minnow[] = [];
 /** The motion setting the pond was last suited to. */
 let motionApplied = reducedMotion.matches;
 const food: Pellet[] = [];
-let raining = false;
+let raining = saved.rain;
 const rain = createRain(bounds);
+
+/** Lays the plants out for the pond's size, the same way each time it's called in one visit. */
+function plantGarden(): void {
+  garden = createGarden(seededRandom(gardenSeed), bounds, plants);
+}
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -152,8 +172,7 @@ function resize(): void {
   bounds.height = size.height;
   for (const koi of school) fitKoiInside(koi, bounds);
   fitMinnowsInside(minnows, bounds);
-  // Lay the plants out again for the new size, the same way as before.
-  garden = createGarden(seededRandom(gardenSeed), bounds);
+  plantGarden();
   fitFoodInside(food, bounds);
   fitRain(rain, bounds);
   // A still pond never steps its rain, so spread the ripples over the new size here.
@@ -271,12 +290,47 @@ function applyUi(next: UiState): void {
   // clicks, screen readers) at once instead of when the fade ends.
   toolbar.inert = next.hidden;
   ambientButton.setAttribute('aria-pressed', String(next.ambient));
+  if (next.hidden) setSettingsOpen(false);
 
   if (next.ambient && !document.fullscreenElement && document.fullscreenEnabled) {
     document.documentElement.requestFullscreen().catch(() => {});
   } else if (!next.ambient && document.fullscreenElement) {
     document.exitFullscreen().catch(() => {});
   }
+}
+
+/** Saves the pond as it is now, and says so in the panel, or says that the browser refused. */
+function save(): void {
+  const settings: Settings = { koi: school.length, weather, rain: raining, plants };
+  settingsNote.textContent = saveSettings(storage, settings)
+    ? 'Saved on this device.'
+    : "This browser isn't letting the pond save, so changes last until you leave.";
+}
+
+function setPlants(next: GardenAmounts): void {
+  plants = next;
+  for (const plant of PLANTS) {
+    plantControls[plant].slider.value = String(next[plant]);
+    plantControls[plant].value.textContent = String(next[plant]);
+  }
+  plantGarden();
+}
+
+function setSettingsOpen(open: boolean): void {
+  // Don't leave keyboard focus inside a panel that is about to disappear.
+  if (!open && settingsPanel.contains(document.activeElement)) settingsButton.focus();
+  settingsPanel.hidden = !open;
+  settingsButton.setAttribute('aria-expanded', String(open));
+  if (open) save();
+}
+
+function resetEverything(): void {
+  const defaults = defaultSettings();
+  setKoiCount(defaults.koi);
+  setWeather(defaults.weather);
+  setRain(defaults.rain);
+  setPlants(defaults.plants);
+  save();
 }
 
 function scatter(): void {
@@ -298,12 +352,15 @@ function run(action: Action): void {
       break;
     case 'more':
       setKoiCount(school.length + 1);
+      save();
       break;
     case 'fewer':
       setKoiCount(school.length - 1);
+      save();
       break;
     case 'weather':
       setWeather(nextWeather(weather));
+      save();
       break;
     case 'feed':
       // From the button or key there is no point to aim at, so pick one.
@@ -311,6 +368,12 @@ function run(action: Action): void {
       break;
     case 'rain':
       setRain(!raining);
+      save();
+      break;
+    case 'settings':
+      // With the bar hidden, bring it back too: the panel belongs to it.
+      if (ui.hidden) applyUi(showUi());
+      setSettingsOpen(Boolean(settingsPanel.hidden));
       break;
   }
 }
@@ -322,6 +385,20 @@ feedButton.addEventListener('click', () => run('feed'));
 rainButton.addEventListener('click', () => run('rain'));
 fewerButton.addEventListener('click', () => run('fewer'));
 moreButton.addEventListener('click', () => run('more'));
+settingsButton.addEventListener('click', () => run('settings'));
+resetButton.addEventListener('click', resetEverything);
+
+for (const plant of PLANTS) {
+  const { slider } = plantControls[plant];
+  const { min, max, step } = PLANT_RANGES[plant];
+  slider.min = String(min);
+  slider.max = String(max);
+  slider.step = String(step);
+  slider.addEventListener('input', () => {
+    setPlants({ ...plants, [plant]: clampPlant(plant, slider.valueAsNumber) });
+    save();
+  });
+}
 
 for (const preset of WEATHERS) {
   const option = document.createElement('option');
@@ -332,10 +409,16 @@ for (const preset of WEATHERS) {
 weatherSelect.value = weather;
 weatherSelect.addEventListener('change', () => {
   const chosen = parseWeather(weatherSelect.value);
-  if (chosen) setWeather(chosen);
+  if (!chosen) return;
+  setWeather(chosen);
+  save();
 });
 
 window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !settingsPanel.hidden) {
+    setSettingsOpen(false);
+    return;
+  }
   const focus: Focus =
     event.target instanceof HTMLSelectElement ? 'menu' : event.target instanceof HTMLButtonElement ? 'button' : 'page';
   const action = actionForKey(event, focus);
@@ -374,6 +457,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 resize();
-setKoiCount(DEFAULT_KOI);
+setPlants(saved.plants);
+setKoiCount(saved.koi);
 minnows = createMinnows(Math.random, bounds);
 requestAnimationFrame(frame);
