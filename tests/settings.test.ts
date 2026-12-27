@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_KOI, MAX_KOI } from '../src/controls';
 import { DEFAULT_AMOUNTS } from '../src/garden';
 import {
+  canSave,
   clampPlant,
   defaultSettings,
   loadSettings,
@@ -27,6 +28,9 @@ function fakeStore(): SettingsStore {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => {
       values.set(key, value);
+    },
+    removeItem: (key) => {
+      values.delete(key);
     },
   };
 }
@@ -98,5 +102,24 @@ describe('loadSettings and saveSettings', () => {
     };
     expect(loadSettings(blocked)).toEqual(defaultSettings());
     expect(saveSettings(blocked, custom)).toBe(false);
+    expect(canSave(blocked)).toBe(false);
+  });
+
+  it('checks that saving works without changing what is saved', () => {
+    const store = fakeStore();
+    saveSettings(() => store, custom);
+    expect(canSave(() => store)).toBe(true);
+    expect(loadSettings(() => store)).toEqual(custom);
+    expect(store.getItem(`${STORAGE_KEY}:test`)).toBeNull();
+  });
+
+  it('notices storage that can be read but not written', () => {
+    const full: SettingsStore = {
+      ...fakeStore(),
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    expect(canSave(() => full)).toBe(false);
   });
 });

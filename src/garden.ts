@@ -126,10 +126,10 @@ export function createGarden(random: Random, bounds: Bounds, amounts: GardenAmou
     }
   }
 
-  // Flowers go on the biggest pads, so they have room.
-  const bySize = [...pads].sort((a, b) => b.radius - a.radius);
-  for (let n = 0; n < Math.min(amounts.flowers, bySize.length); n++) {
-    const pad = bySize[n];
+  // Flowers go on the first pads placed. New pads come after those, so adding
+  // some never moves a flower. Even the smallest pad has room for one.
+  for (let n = 0; n < Math.min(amounts.flowers, pads.length); n++) {
+    const pad = pads[n];
     const { dx, dy } = scatter(flowerRandom, pad.radius * 0.3);
     pad.flower = { petals: 5 + Math.floor(flowerRandom() * 2), turn: flowerRandom() * Math.PI * 2, dx, dy };
   }

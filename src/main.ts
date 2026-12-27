@@ -35,7 +35,7 @@ import {
 } from './paint';
 import { clearRain, createRain, fitRain, settleRain, stepRain } from './rain';
 import { seededRandom } from './random';
-import { clampPlant, defaultSettings, loadSettings, PLANT_RANGES, saveSettings, type Settings } from './settings';
+import { canSave, clampPlant, defaultSettings, loadSettings, PLANT_RANGES, saveSettings, type Settings } from './settings';
 import { fitBuffer, screenToPond } from './view';
 import { buildShades, renderWater } from './water';
 import {
@@ -299,12 +299,17 @@ function applyUi(next: UiState): void {
   }
 }
 
-/** Saves the pond as it is now, and says so in the panel, or says that the browser refused. */
+/** Tells the visitor in the panel whether their changes are kept. */
+function showSaveNote(works: boolean): void {
+  settingsNote.textContent = works
+    ? 'Changes are saved on this device.'
+    : "This browser isn't letting the pond save, so changes last until you leave.";
+}
+
+/** Saves the pond as it is now. Only call it after a change, or it could undo one from another tab. */
 function save(): void {
   const settings: Settings = { koi: school.length, weather, rain: raining, plants };
-  settingsNote.textContent = saveSettings(storage, settings)
-    ? 'Saved on this device.'
-    : "This browser isn't letting the pond save, so changes last until you leave.";
+  showSaveNote(saveSettings(storage, settings));
 }
 
 function setPlants(next: GardenAmounts): void {
@@ -321,7 +326,7 @@ function setSettingsOpen(open: boolean): void {
   if (!open && settingsPanel.contains(document.activeElement)) settingsButton.focus();
   settingsPanel.hidden = !open;
   settingsButton.setAttribute('aria-expanded', String(open));
-  if (open) save();
+  if (open) showSaveNote(canSave(storage));
 }
 
 function resetEverything(): void {

@@ -64,7 +64,7 @@ export function parseSettings(text: string | null): Settings {
 }
 
 /** The part of localStorage this uses, so tests can pass their own. */
-export type SettingsStore = Pick<Storage, 'getItem' | 'setItem'>;
+export type SettingsStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /**
  * Loads the settings, or the defaults if storage is blocked. Takes a function
@@ -82,6 +82,21 @@ export function loadSettings(store: () => SettingsStore): Settings {
 export function saveSettings(store: () => SettingsStore, settings: Settings): boolean {
   try {
     store().setItem(STORAGE_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether saving works in this browser, without touching the saved settings:
+ * another tab may have changed them since this one loaded.
+ */
+export function canSave(store: () => SettingsStore): boolean {
+  const key = `${STORAGE_KEY}:test`;
+  try {
+    store().setItem(key, '1');
+    store().removeItem(key);
     return true;
   } catch {
     return false;
