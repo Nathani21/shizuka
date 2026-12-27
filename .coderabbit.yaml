@@ -103,6 +103,12 @@ reviews:
         Saved data is untrusted: check every field, and let a bad one fall back
         to its default without losing the rest. Storage can throw, so only
         touch it inside try/catch. Tests in tests/settings.test.ts.
+    - path: "src/choices.ts"
+      instructions: >-
+        Pure logic. Keeps only the colours a visitor picked, never copies of
+        the usual ones. Saved colours are untrusted: drop unknown names and
+        anything that isn't #rrggbb. Must not change FAMILY_COLOURS or
+        WEATHER_LOOKS. Tests in tests/choices.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

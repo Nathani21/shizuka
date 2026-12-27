@@ -59,7 +59,22 @@
         <label for="duckweed">Duckweed</label>
         <input type="range" id="duckweed" />
         <output id="duckweed-value" for="duckweed"></output>
+        <label for="koi-family">Koi colours</label>
+        <select id="koi-family"></select>
+        <div class="swatches" role="group" aria-label="Koi colours">
+          <label><input type="color" id="koi-body" />Body</label>
+          <label><input type="color" id="koi-accent" />Patches</label>
+          <label><input type="color" id="koi-marking" />Markings</label>
+          <label><input type="color" id="koi-fins" />Fins</label>
+        </div>
+        <span id="water-title">Water colours</span>
+        <span id="water-weather"></span>
+        <div class="swatches" role="group" aria-labelledby="water-title water-weather">
+          <label><input type="color" id="water-deep" />Deep</label>
+          <label><input type="color" id="water-shallow" />Shallow</label>
+        </div>
         <p id="settings-note" role="status"></p>
+        <button type="button" id="reset-colours-button">Reset colours</button>
         <button type="button" id="reset-button">Reset everything</button>
       </section>
     </div>

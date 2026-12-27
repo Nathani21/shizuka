@@ -1,3 +1,4 @@
+import { noChoices, parseChoices, type ColourChoices } from './choices';
 import { clampKoiCount, DEFAULT_KOI } from './controls';
 import { DEFAULT_AMOUNTS, type GardenAmounts } from './garden';
 import { parseWeather, type Weather } from './weather';
@@ -8,6 +9,7 @@ export interface Settings {
   weather: Weather;
   rain: boolean;
   plants: GardenAmounts;
+  colours: ColourChoices;
 }
 
 export const STORAGE_KEY = 'shizuka:settings';
@@ -21,7 +23,7 @@ export const PLANT_RANGES: Record<keyof GardenAmounts, { min: number; max: numbe
 
 /** The pond as a first-time visitor sees it. A new object each time, so changing it is safe. */
 export function defaultSettings(): Settings {
-  return { koi: DEFAULT_KOI, weather: 'sunny', rain: false, plants: { ...DEFAULT_AMOUNTS } };
+  return { koi: DEFAULT_KOI, weather: 'sunny', rain: false, plants: { ...DEFAULT_AMOUNTS }, colours: noChoices() };
 }
 
 /** Keeps a plant amount in its slider's range and on one of its steps. */
@@ -60,6 +62,7 @@ export function parseSettings(text: string | null): Settings {
       if (typeof amount === 'number') settings.plants[plant] = clampPlant(plant, amount);
     }
   }
+  settings.colours = parseChoices(saved.colours);
   return settings;
 }
 

@@ -49,14 +49,20 @@ describe('actionForKey', () => {
 
   it('leaves letters to a focused weather menu, so typing an option name picks it', () => {
     // Typing "moonlight" in the menu must not hide the toolbar at the "h".
-    for (const letter of 'moonlight') expect(actionForKey(press(letter), 'menu')).toBeNull();
+    for (const letter of 'moonlight') expect(actionForKey(press(letter), 'weather-menu')).toBeNull();
     expect(actionForKey(press('F'), 'menu')).toBeNull();
   });
 
-  it('still cycles the weather with W, and changes the koi count, from the menu', () => {
-    expect(actionForKey(press('w'), 'menu')).toBe('weather');
+  it('still cycles the weather with W, and changes the koi count, from the weather menu', () => {
+    expect(actionForKey(press('w'), 'weather-menu')).toBe('weather');
+    expect(actionForKey(press('+'), 'weather-menu')).toBe('more');
+    expect(actionForKey(press('-'), 'weather-menu')).toBe('fewer');
+  });
+
+  it('leaves every letter to other menus, so typing "showa" keeps the weather', () => {
+    for (const letter of 'showa') expect(actionForKey(press(letter), 'menu')).toBeNull();
+    expect(actionForKey(press(' '), 'weather-menu')).toBeNull();
     expect(actionForKey(press('+'), 'menu')).toBe('more');
-    expect(actionForKey(press('-'), 'menu')).toBe('fewer');
   });
 
   it('repeats only the count keys while a key is held', () => {

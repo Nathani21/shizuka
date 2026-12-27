@@ -6,6 +6,15 @@ import type { Random } from './random';
 export const KOI_FAMILIES = ['kohaku', 'sanke', 'showa', 'ogon', 'asagi'] as const;
 export type KoiFamily = (typeof KOI_FAMILIES)[number];
 
+/** Names shown in the settings. A Record, so a new family without a name fails the build. */
+export const FAMILY_NAMES: Record<KoiFamily, string> = {
+  kohaku: 'Kohaku',
+  sanke: 'Sanke',
+  showa: 'Showa',
+  ogon: 'Ogon',
+  asagi: 'Asagi',
+};
+
 export interface KoiColours {
   /** Main body colour. */
   body: Rgb;
@@ -63,6 +72,11 @@ const PATTERNS: Record<KoiFamily, PatternRule> = {
   ogon: { accents: [1, 2], accentSize: [0.35, 0.55], markings: [0, 0], markingSize: [0, 0], spine: true },
   asagi: { accents: [1, 2], accentSize: [0.5, 0.8], markings: [3, 5], markingSize: [0.25, 0.4], spine: true },
 };
+
+/** Whether a family ever has markings, so their colour matters. */
+export function hasMarkings(family: KoiFamily): boolean {
+  return PATTERNS[family].markings[1] > 0;
+}
 
 function between(random: Random, [min, max]: [number, number]): number {
   return min + random() * (max - min);

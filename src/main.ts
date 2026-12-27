@@ -1,5 +1,17 @@
 import './style.css';
-import { hexToRgb } from './color';
+import {
+  chooseKoiColour,
+  chooseWaterColour,
+  KOI_PARTS,
+  koiColours,
+  noChoices,
+  WATER_PARTS,
+  weatherLook,
+  type ColourChoices,
+  type KoiPart,
+  type WaterPart,
+} from './choices';
+import { hexToRgb, parseHex, rgbToHex } from './color';
 import {
   actionForKey,
   clampKoiCount,
@@ -13,7 +25,16 @@ import {
   type Focus,
   type UiState,
 } from './controls';
-import { createLook, FAMILY_COLOURS, pickFamily, type KoiLook } from './families';
+import {
+  createLook,
+  FAMILY_NAMES,
+  hasMarkings,
+  KOI_FAMILIES,
+  pickFamily,
+  type KoiColours,
+  type KoiFamily,
+  type KoiLook,
+} from './families';
 import { dropFood, fitFoodInside, nearestPellet, stepFood, type Pellet } from './food';
 import { createGarden, type Garden, type GardenAmounts } from './garden';
 import { createKoi, fitKoiInside, scatterKoi, steerKoi, type Bounds, type Koi, type Point } from './koi';
@@ -46,7 +67,6 @@ import {
   nextWeather,
   parseWeather,
   transitionProgress,
-  WEATHER_LOOKS,
   WEATHER_NAMES,
   WEATHERS,
   type Weather,
@@ -90,6 +110,20 @@ const plantControls: Record<keyof GardenAmounts, { slider: HTMLInputElement; val
 };
 const PLANTS = Object.keys(plantControls) as (keyof GardenAmounts)[];
 
+const familySelect = byId<HTMLSelectElement>('koi-family');
+const koiPickers: Record<KoiPart, HTMLInputElement> = {
+  body: byId<HTMLInputElement>('koi-body'),
+  accent: byId<HTMLInputElement>('koi-accent'),
+  marking: byId<HTMLInputElement>('koi-marking'),
+  fins: byId<HTMLInputElement>('koi-fins'),
+};
+const waterPickers: Record<WaterPart, HTMLInputElement> = {
+  deep: byId<HTMLInputElement>('water-deep'),
+  shallow: byId<HTMLInputElement>('water-shallow'),
+};
+const waterWeather = byId<HTMLElement>('water-weather');
+const resetColoursButton = byId<HTMLButtonElement>('reset-colours-button');
+
 const storage = (): Storage => window.localStorage;
 const saved = loadSettings(storage);
 
@@ -97,12 +131,28 @@ const saved = loadSettings(storage);
 const WEATHER_FADE_MS = 1500;
 
 let weather: Weather = saved.weather;
-let look: WeatherLook = WEATHER_LOOKS[weather];
+let choices: ColourChoices = saved.colours;
+let look: WeatherLook = weatherLook(choices, weather);
 let shades = buildShades(look.water);
 let gradeTable = buildGrade(look.grade);
 let gradeChangesNothing = isIdentityGrade(look.grade);
 /** The fade in progress, or null when the weather is settled. */
 let fade: { from: WeatherLook; to: WeatherLook; startMs: number } | null = null;
+
+/** Every family's colours with the visitor's picks applied, worked out only when they change. */
+function allKoiColours(): Record<KoiFamily, KoiColours> {
+  return {
+    kohaku: koiColours(choices, 'kohaku'),
+    sanke: koiColours(choices, 'sanke'),
+    showa: koiColours(choices, 'showa'),
+    ogon: koiColours(choices, 'ogon'),
+    asagi: koiColours(choices, 'asagi'),
+  };
+}
+
+let familyColours = allKoiColours();
+/** The family whose colours the settings panel shows. */
+let shownFamily: KoiFamily = 'kohaku';
 
 const gardenColours: GardenColours = {
   pads: [hexToRgb('#3f8f3a'), hexToRgb('#4c9d40')],
@@ -203,7 +253,8 @@ function setWeather(next: Weather): void {
   weather = next;
   weatherSelect.value = next;
   // Start from the look on screen now, so changing again mid-fade doesn't jump.
-  fade = { from: look, to: WEATHER_LOOKS[next], startMs: performance.now() };
+  fade = { from: look, to: weatherLook(choices, next), startMs: performance.now() };
+  showColours();
 }
 
 /** Drops food for the koi. With reduced motion they stay still and couldn't eat it, so nothing falls. */
@@ -229,7 +280,7 @@ function draw(): void {
   applyShadow(data, shadowMask);
   for (let i = 0; i < school.length; i++) {
     const look = looks[i];
-    paintKoi(data, width, height, school[i], FAMILY_COLOURS[look.family], look.spots);
+    paintKoi(data, width, height, school[i], familyColours[look.family], look.spots);
   }
   // Rain lands on the surface: over the koi, but under the pads.
   paintRipples(data, width, height, rain, rippleColour);
@@ -272,6 +323,7 @@ function setKoiCount(target: number): void {
   school.length = count;
   looks.length = count;
   countOutput.textContent = String(count);
+  showFamilyCounts();
   fewerButton.disabled = count <= MIN_KOI;
   moreButton.disabled = count >= MAX_KOI;
 }
@@ -311,7 +363,7 @@ let changeLost = false;
 
 /** Saves the pond as it is now. Only call it after a change, or it could undo one from another tab. */
 function save(): void {
-  const settings: Settings = { koi: school.length, weather, rain: raining, plants };
+  const settings: Settings = { koi: school.length, weather, rain: raining, plants, colours: choices };
   changeLost = !saveSettings(storage, settings);
   showSaveNote(!changeLost);
 }
@@ -323,6 +375,35 @@ function setPlants(next: GardenAmounts): void {
     plantControls[plant].value.textContent = String(next[plant]);
   }
   plantGarden();
+}
+
+/** Names each family in the menu with how many are in the pond, since a pick only shows on those. */
+function showFamilyCounts(): void {
+  for (const option of familySelect.options) {
+    const count = looks.filter((koi) => koi.family === option.value).length;
+    option.textContent = `${FAMILY_NAMES[option.value as KoiFamily]} (${count === 0 ? 'none here now' : `${count} here`})`;
+  }
+}
+
+/** Sets the colour pickers to the colours in use. */
+function showColours(): void {
+  familySelect.value = shownFamily;
+  for (const part of KOI_PARTS) koiPickers[part].value = rgbToHex(familyColours[shownFamily][part]);
+  koiPickers.marking.disabled = !hasMarkings(shownFamily);
+  const { water } = weatherLook(choices, weather);
+  for (const part of WATER_PARTS) waterPickers[part].value = rgbToHex(water[part]);
+  waterWeather.textContent = WEATHER_NAMES[weather];
+}
+
+/** Puts new colour picks on the pond at once. */
+function setChoices(next: ColourChoices): void {
+  choices = next;
+  familyColours = allKoiColours();
+  const to = weatherLook(choices, weather);
+  // Mid-fade, head for the new colours; otherwise show them on the next frame.
+  if (fade) fade.to = to;
+  else fade = { from: look, to, startMs: performance.now() - WEATHER_FADE_MS };
+  showColours();
 }
 
 function setSettingsOpen(open: boolean): void {
@@ -339,6 +420,7 @@ function resetEverything(): void {
   setWeather(defaults.weather);
   setRain(defaults.rain);
   setPlants(defaults.plants);
+  setChoices(defaults.colours);
   save();
 }
 
@@ -396,6 +478,36 @@ fewerButton.addEventListener('click', () => run('fewer'));
 moreButton.addEventListener('click', () => run('more'));
 settingsButton.addEventListener('click', () => run('settings'));
 resetButton.addEventListener('click', resetEverything);
+resetColoursButton.addEventListener('click', () => {
+  setChoices(noChoices());
+  save();
+});
+
+for (const family of KOI_FAMILIES) {
+  const option = document.createElement('option');
+  option.value = family;
+  familySelect.append(option);
+}
+familySelect.addEventListener('change', () => {
+  shownFamily = KOI_FAMILIES.find((family) => family === familySelect.value) ?? shownFamily;
+  showColours();
+});
+for (const part of KOI_PARTS) {
+  koiPickers[part].addEventListener('input', () => {
+    const hex = parseHex(koiPickers[part].value);
+    if (!hex) return;
+    setChoices(chooseKoiColour(choices, shownFamily, part, hex));
+    save();
+  });
+}
+for (const part of WATER_PARTS) {
+  waterPickers[part].addEventListener('input', () => {
+    const hex = parseHex(waterPickers[part].value);
+    if (!hex) return;
+    setChoices(chooseWaterColour(choices, weather, part, hex));
+    save();
+  });
+}
 
 for (const plant of PLANTS) {
   const { slider } = plantControls[plant];
@@ -423,14 +535,20 @@ weatherSelect.addEventListener('change', () => {
   save();
 });
 
+function focusOf(target: EventTarget | null): Focus {
+  if (target === weatherSelect) return 'weather-menu';
+  if (target instanceof HTMLSelectElement) return 'menu';
+  if (target instanceof HTMLButtonElement) return 'button';
+  if (target instanceof HTMLInputElement && target.type === 'color') return 'button';
+  return 'page';
+}
+
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !settingsPanel.hidden) {
     setSettingsOpen(false);
     return;
   }
-  const focus: Focus =
-    event.target instanceof HTMLSelectElement ? 'menu' : event.target instanceof HTMLButtonElement ? 'button' : 'page';
-  const action = actionForKey(event, focus);
+  const action = actionForKey(event, focusOf(event.target));
   if (!action) return;
   event.preventDefault();
   run(action);
@@ -467,6 +585,7 @@ document.addEventListener('visibilitychange', () => {
 
 resize();
 setPlants(saved.plants);
+showColours();
 setKoiCount(saved.koi);
 minnows = createMinnows(Math.random, bounds);
 requestAnimationFrame(frame);
