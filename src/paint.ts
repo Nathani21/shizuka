@@ -1,5 +1,6 @@
 import type { Rgb } from './color';
 import type { KoiColours, Spot } from './families';
+import { PELLET_SECONDS, type Pellet } from './food';
 import type { LilyPad, Speck } from './garden';
 import { angleDifference, type Koi } from './koi';
 import type { Minnow } from './minnows';
@@ -316,6 +317,40 @@ export function paintRipples(out: Uint8ClampedArray, width: number, height: numb
       for (let x = Math.max(0, cx - box); x <= Math.min(width - 1, cx + box); x++) {
         const d = Math.hypot(x - cx, y - cy);
         if (Math.abs(d - r) >= 0.5) continue;
+        const i = (y * width + x) * 4;
+        out[i] += (colour[0] - out[i]) * strength;
+        out[i + 1] += (colour[1] - out[i + 1]) * strength;
+        out[i + 2] += (colour[2] - out[i + 2]) * strength;
+      }
+    }
+  }
+}
+
+export interface FoodColours {
+  /** Sunlit top of a pellet. */
+  top: Rgb;
+  /** Shaded bottom of a pellet. */
+  bottom: Rgb;
+}
+
+/** How long an uneaten pellet takes to sink out of sight, in seconds. */
+const SINK_SECONDS = 2;
+
+/** Paints food pellets: two pixels square, fading at the end as they sink. */
+export function paintFood(
+  out: Uint8ClampedArray,
+  width: number,
+  height: number,
+  food: readonly Pellet[],
+  colours: FoodColours,
+): void {
+  for (const pellet of food) {
+    const strength = Math.min(1, Math.max(0, (PELLET_SECONDS - pellet.age) / SINK_SECONDS));
+    const left = Math.floor(pellet.x);
+    const top = Math.floor(pellet.y);
+    for (let y = Math.max(0, top); y <= Math.min(height - 1, top + 1); y++) {
+      const colour = y === top ? colours.top : colours.bottom;
+      for (let x = Math.max(0, left); x <= Math.min(width - 1, left + 1); x++) {
         const i = (y * width + x) * 4;
         out[i] += (colour[0] - out[i]) * strength;
         out[i + 1] += (colour[1] - out[i + 1]) * strength;

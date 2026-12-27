@@ -44,3 +44,16 @@ export function fitBuffer(
     scale,
   };
 }
+
+/** Turns a position on the screen into game pixels, given where the canvas sits on the page. */
+export function screenToPond(
+  screenX: number,
+  screenY: number,
+  canvas: { left: number; top: number; width: number; height: number },
+  buffer: { width: number; height: number },
+): { x: number; y: number } {
+  return {
+    x: ((screenX - canvas.left) / positive(canvas.width)) * buffer.width,
+    y: ((screenY - canvas.top) / positive(canvas.height)) * buffer.height,
+  };
+}

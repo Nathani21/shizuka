@@ -1,5 +1,5 @@
 /** What a toolbar button or keyboard shortcut asks the pond to do. */
-export type Action = 'ambient' | 'hide' | 'scatter' | 'more' | 'fewer' | 'weather' | 'rain';
+export type Action = 'ambient' | 'hide' | 'scatter' | 'more' | 'fewer' | 'weather' | 'rain' | 'feed';
 
 export const MIN_KOI = 1;
 export const MAX_KOI = 30;
@@ -24,6 +24,7 @@ const KEYS: Record<Action, readonly string[]> = {
   fewer: ['-', '_'],
   weather: ['w'],
   rain: ['r'],
+  feed: ['e'],
 };
 
 /** What has keyboard focus when a key is pressed. */

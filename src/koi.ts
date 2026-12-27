@@ -39,6 +39,9 @@ export const EDGE_MARGIN = 24;
 /** How close another koi can come before this one steers away, in game pixels. */
 export const PERSONAL_SPACE = 16;
 
+/** Fastest a koi can turn while chasing food, in radians per second. */
+export const CHASE_TURN_RATE = 3;
+
 const MAX_WANDER = 0.8;
 const WIGGLE = 0.18;
 const TWO_PI = Math.PI * 2;
@@ -134,9 +137,17 @@ export function createKoi(random: Random, bounds: Bounds): Koi {
 /**
  * Moves one koi forward by `seconds`: it wanders, turns back from the edges,
  * steers away from koi that come too close, and its body follows its head.
+ * With `food` (a point inside the pond) it chases that instead of wandering.
  * Changes `koi` in place, so nothing is allocated per frame.
  */
-export function steerKoi(koi: Koi, school: readonly Koi[], bounds: Bounds, random: Random, seconds: number): void {
+export function steerKoi(
+  koi: Koi,
+  school: readonly Koi[],
+  bounds: Bounds,
+  random: Random,
+  seconds: number,
+  food: Point | null = null,
+): void {
   if (!(seconds > 0)) return;
   const head = koi.body[0];
 
@@ -145,6 +156,15 @@ export function steerKoi(koi: Koi, school: readonly Koi[], bounds: Bounds, rando
   koi.wander *= Math.max(0, 1 - 0.3 * seconds);
   koi.wander = clamp(koi.wander, -MAX_WANDER, MAX_WANDER);
   let turnRate = koi.wander;
+  let targetSpeed = koi.cruiseSpeed;
+
+  // Food: turn hard toward it at up to double speed, but slow down while it is
+  // off to the side, or the koi would circle round it and never arrive.
+  if (food) {
+    const turn = angleDifference(koi.heading, Math.atan2(food.y - head.y, food.x - head.x));
+    turnRate = turn * 5;
+    targetSpeed = koi.cruiseSpeed * 2 * Math.max(0.3, Math.cos(turn));
+  }
 
   // Edges: the closer to an edge, the harder it turns toward the middle.
   const margin = marginFor(bounds);
@@ -155,7 +175,7 @@ export function steerKoi(koi: Koi, school: readonly Koi[], bounds: Bounds, rando
     (margin - head.y) / margin,
     (head.y - (bounds.height - margin)) / margin,
   );
-  if (closeness > 0) {
+  if (closeness > 0 && !food) {
     const towardMiddle = Math.atan2(bounds.height / 2 - head.y, bounds.width / 2 - head.x);
     turnRate += angleDifference(koi.heading, towardMiddle) * Math.min(closeness, 1.5) * 2;
   }
@@ -168,14 +188,15 @@ export function steerKoi(koi: Koi, school: readonly Koi[], bounds: Bounds, rando
     const distanceSquared = dx * dx + dy * dy;
     if (distanceSquared > 0 && distanceSquared < PERSONAL_SPACE * PERSONAL_SPACE) {
       const push = 1 - Math.sqrt(distanceSquared) / PERSONAL_SPACE;
-      turnRate += angleDifference(koi.heading, Math.atan2(dy, dx)) * push * 1.5;
+      turnRate += angleDifference(koi.heading, Math.atan2(dy, dx)) * push * (food ? 0.5 : 1.5);
       koi.speed += push * 6 * seconds;
     }
   }
 
-  turnRate = clamp(turnRate, -MAX_TURN_RATE, MAX_TURN_RATE);
+  const maxTurn = food ? CHASE_TURN_RATE : MAX_TURN_RATE;
+  turnRate = clamp(turnRate, -maxTurn, maxTurn);
   koi.heading = (koi.heading + turnRate * seconds) % TWO_PI;
-  koi.speed += (koi.cruiseSpeed - koi.speed) * Math.min(1, seconds);
+  koi.speed += (targetSpeed - koi.speed) * Math.min(1, seconds * (food ? 4 : 1));
   koi.speed = clamp(koi.speed, 0, koi.cruiseSpeed * 2);
 
   // The tail beat swings the head a little from side to side as it swims.
