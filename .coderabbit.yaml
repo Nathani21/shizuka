@@ -109,6 +109,15 @@ reviews:
         the usual ones. Saved colours are untrusted: drop unknown names and
         anything that isn't #rrggbb. Must not change FAMILY_COLOURS or
         WEATHER_LOOKS. Tests in tests/choices.test.ts.
+    - path: "src/sound.ts"
+      instructions: >-
+        Pure logic that makes the sound loops. Loops must repeat without a
+        click, and the levels must never add up to enough to distort. Tests in
+        tests/sound.test.ts.
+    - path: "src/player.ts"
+      instructions: >-
+        The only file that touches Web Audio. Must only be created from a
+        click, tap or key press, and must rest the audio when it's silent.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic
