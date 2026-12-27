@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hexToRgb, mixRgb } from '../src/color';
+import { hexToRgb, mixRgb, parseHex, rgbToHex } from '../src/color';
 
 describe('hexToRgb', () => {
   it('reads #rrggbb in either case', () => {
@@ -31,5 +31,20 @@ describe('mixRgb', () => {
     expect(mixRgb(black, white, -1)).toEqual([0, 0, 0]);
     expect(mixRgb(black, white, 2)).toEqual([255, 255, 255]);
     expect(mixRgb(black, white, Number.NaN)).toEqual([0, 0, 0]);
+  });
+});
+
+describe('parseHex', () => {
+  it('accepts #rrggbb and rejects anything else', () => {
+    expect(parseHex('#12Ab9F')).toBe('#12ab9f');
+    for (const bad of ['#123', '12ab9f', '#12ab9g', '#12ab9f ', 'red', '', null, undefined, 7, {}]) {
+      expect(parseHex(bad)).toBeNull();
+    }
+  });
+});
+
+describe('rgbToHex', () => {
+  it('undoes hexToRgb, leading zeros included', () => {
+    for (const hex of ['#000000', '#0a0b0c', '#ffffff', '#12ab9f']) expect(rgbToHex(hexToRgb(hex))).toBe(hex);
   });
 });

@@ -25,3 +25,13 @@ export function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
     Math.round(a[2] + (b[2] - a[2]) * k),
   ];
 }
+
+/** Reads a `#rrggbb` colour from outside the code (saved data), or null if it isn't one. */
+export function parseHex(value: unknown): string | null {
+  return typeof value === 'string' && HEX_COLOUR.test(value) ? value.toLowerCase() : null;
+}
+
+/** Writes a colour as `#rrggbb`, the form colour pickers use. */
+export function rgbToHex(colour: Rgb): string {
+  return `#${colour.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}

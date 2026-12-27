@@ -19,6 +19,7 @@ const custom: Settings = {
   weather: 'moonlight',
   rain: true,
   plants: { pads: 4, flowers: 1, duckweed: 200 },
+  colours: { koi: { ogon: { body: '#112233' } }, water: { mist: { deep: '#445566' } } },
 };
 
 /** A stand-in for localStorage. */
@@ -76,6 +77,7 @@ describe('parseSettings', () => {
       weather: 'sunny',
       rain: true,
       plants: { ...DEFAULT_AMOUNTS, pads: 4 },
+      colours: { koi: {}, water: {} },
     });
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLook, FAMILY_COLOURS, KOI_FAMILIES, pickFamily, type KoiFamily } from '../src/families';
+import { createLook, FAMILY_COLOURS, FAMILY_NAMES, hasMarkings, KOI_FAMILIES, pickFamily, type KoiFamily } from '../src/families';
 import { KOI_POINTS } from '../src/koi';
 import { seededRandom } from '../src/random';
 
@@ -91,6 +91,20 @@ describe('createLook', () => {
       expect(kinds[0]).toBe('accent');
       const firstMarking = kinds.indexOf('marking');
       if (firstMarking !== -1) expect(kinds.slice(firstMarking).every((k) => k === 'marking')).toBe(true);
+    }
+  });
+});
+
+describe('family details for the settings', () => {
+  it('names every family', () => {
+    for (const family of KOI_FAMILIES) expect(FAMILY_NAMES[family].length).toBeGreaterThan(0);
+  });
+
+  it('says which families have markings, matching the patterns they get', () => {
+    const random = seededRandom(8);
+    for (const family of KOI_FAMILIES) {
+      const kinds = createLook(random, family).spots.map((s) => s.kind);
+      expect(hasMarkings(family)).toBe(kinds.includes('marking'));
     }
   });
 });

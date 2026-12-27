@@ -28,8 +28,12 @@ const KEYS: Record<Action, readonly string[]> = {
   settings: ['s'],
 };
 
-/** What has keyboard focus when a key is pressed. */
-export type Focus = 'page' | 'button' | 'menu';
+/**
+ * What has keyboard focus when a key is pressed. A colour picker counts as a
+ * button, since Space opens it. The weather menu is apart from other menus
+ * because W is its own shortcut.
+ */
+export type Focus = 'page' | 'button' | 'menu' | 'weather-menu';
 
 /** Only the count buttons repeat while a key is held; toggles would flicker. */
 const REPEATS: ReadonlySet<Action> = new Set<Action>(['more', 'fewer']);
@@ -38,17 +42,18 @@ const REPEATS: ReadonlySet<Action> = new Set<Action>(['more', 'fewer']);
  * The action a key press asks for, or null for none.
  *
  * Presses with Ctrl, Cmd or Alt are left to the browser (Ctrl+F is find).
- * Space is left alone while a button or the weather menu has focus, because
+ * Space is left alone while a button or a menu has focus, because
  * the browser already uses it there (pressing the button, opening the menu).
  * Letters are left to a focused menu too, so typing an option's name (the
  * "h" in "Moonlight") picks it instead of hiding the toolbar. W still cycles
- * the weather there, since it is the menu's own shortcut.
+ * the weather from the weather menu, but not from others ("Showa" has a w).
  */
 export function actionForKey(press: KeyPress, focus: Focus): Action | null {
   if (press.ctrlKey || press.metaKey || press.altKey) return null;
   const key = press.key.toLowerCase();
   if (key === ' ' && focus !== 'page') return null;
-  if (focus === 'menu' && /^[a-z]$/.test(key) && key !== 'w') return null;
+  const onMenu = focus === 'menu' || focus === 'weather-menu';
+  if (onMenu && /^[a-z]$/.test(key) && !(focus === 'weather-menu' && key === 'w')) return null;
   for (const action of Object.keys(KEYS) as Action[]) {
     if (!KEYS[action].includes(key)) continue;
     if (press.repeat && !REPEATS.has(action)) return null;
