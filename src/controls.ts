@@ -1,5 +1,5 @@
 /** What a toolbar button or keyboard shortcut asks the pond to do. */
-export type Action = 'ambient' | 'hide' | 'scatter' | 'more' | 'fewer' | 'weather' | 'rain' | 'feed' | 'settings';
+export type Action = 'ambient' | 'hide' | 'scatter' | 'more' | 'fewer' | 'weather' | 'rain' | 'feed' | 'sound' | 'settings';
 
 export const MIN_KOI = 1;
 export const MAX_KOI = 30;
@@ -25,6 +25,7 @@ const KEYS: Record<Action, readonly string[]> = {
   weather: ['w'],
   rain: ['r'],
   feed: ['e'],
+  sound: ['m'],
   settings: ['s'],
 };
 

@@ -54,9 +54,11 @@ import {
   type GardenColours,
   type MinnowColours,
 } from './paint';
+import { canPlay, createPlayer, type Player } from './player';
 import { clearRain, createRain, fitRain, settleRain, stepRain } from './rain';
 import { seededRandom } from './random';
 import { canSave, clampPlant, defaultSettings, loadSettings, PLANT_RANGES, saveSettings, type Settings } from './settings';
+import { soundLevels } from './sound';
 import { fitBuffer, screenToPond } from './view';
 import { buildShades, renderWater } from './water';
 import {
@@ -98,6 +100,7 @@ const toolbar = byId<HTMLElement>('toolbar');
 const weatherSelect = byId<HTMLSelectElement>('weather');
 const feedButton = byId<HTMLButtonElement>('feed-button');
 const rainButton = byId<HTMLButtonElement>('rain-button');
+const soundButton = byId<HTMLButtonElement>('sound-button');
 const settingsButton = byId<HTMLButtonElement>('settings-button');
 const settingsPanel = byId<HTMLElement>('settings-panel');
 const settingsNote = byId<HTMLElement>('settings-note');
@@ -196,6 +199,10 @@ let motionApplied = reducedMotion.matches;
 const food: Pellet[] = [];
 let raining = saved.rain;
 const rain = createRain(bounds);
+/** Off on every visit: a page shouldn't start making noise by itself. */
+let soundOn = false;
+/** Made the first time the sound is turned on. */
+let player: Player | null = null;
 
 /** Lays the plants out for the pond's size, the same way each time it's called in one visit. */
 function plantGarden(): void {
@@ -266,9 +273,24 @@ function feed(at: Point): void {
 function setRain(on: boolean): void {
   raining = on;
   rainButton.setAttribute('aria-pressed', String(on));
+  player?.setLevels(soundLevels(soundOn, raining));
   if (!reducedMotion.matches) return;
   if (on) settleRain(rain, bounds, Math.random);
   else clearRain(rain);
+}
+
+function setSound(on: boolean): void {
+  if (on && !player) {
+    try {
+      player = createPlayer(Math.random);
+    } catch {
+      // No audio device, or the browser refused: leave the sound off.
+      return;
+    }
+  }
+  soundOn = on;
+  soundButton.setAttribute('aria-pressed', String(on));
+  player?.setLevels(soundLevels(soundOn, raining));
 }
 
 function draw(): void {
@@ -461,6 +483,9 @@ function run(action: Action): void {
       setRain(!raining);
       save();
       break;
+    case 'sound':
+      if (canPlay()) setSound(!soundOn);
+      break;
     case 'settings':
       // With the bar hidden, bring it back too: the panel belongs to it.
       if (ui.hidden) applyUi(showUi());
@@ -473,6 +498,8 @@ ambientButton.addEventListener('click', () => run('ambient'));
 hideButton.addEventListener('click', () => run('hide'));
 scatterButton.addEventListener('click', () => run('scatter'));
 feedButton.addEventListener('click', () => run('feed'));
+soundButton.disabled = !canPlay();
+soundButton.addEventListener('click', () => run('sound'));
 rainButton.addEventListener('click', () => run('rain'));
 fewerButton.addEventListener('click', () => run('fewer'));
 moreButton.addEventListener('click', () => run('more'));
@@ -580,7 +607,10 @@ applyMotionSetting();
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
   // Browsers stop animation frames in background tabs; start timing afresh on return.
-  if (!document.hidden) lastFrameMs = performance.now();
+  if (document.hidden) return;
+  lastFrameMs = performance.now();
+  // The sound plays on in the background, but phones may have paused it.
+  player?.wake();
 });
 
 resize();
