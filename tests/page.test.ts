@@ -43,7 +43,8 @@ describe('index.html', () => {
 
   it('points only to icons that exist in public/', () => {
     const files = Object.keys(import.meta.glob('../public/*'));
-    const links = [...html.matchAll(/<link\b[^>]*>/g)].map(([tag]) => ({
+    const active = html.replace(/<!--[\s\S]*?-->/g, '');
+    const links = [...active.matchAll(/<link\b[^>]*>/g)].map(([tag]) => ({
       rel: /\srel="([^"]*)"/.exec(tag)?.[1],
       href: /\shref="([^"]*)"/.exec(tag)?.[1],
     }));
