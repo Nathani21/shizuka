@@ -40,4 +40,18 @@ describe('index.html', () => {
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) expect(button).toContain('type="button"');
   });
+
+  it('points only to icons that exist in public/', () => {
+    const files = Object.keys(import.meta.glob('../public/*'));
+    const active = html.replace(/<!--[\s\S]*?-->/g, '');
+    const links = [...active.matchAll(/<link\b[^>]*>/g)].map(([tag]) => ({
+      rel: /\srel="([^"]*)"/.exec(tag)?.[1],
+      href: /\shref="([^"]*)"/.exec(tag)?.[1],
+    }));
+    for (const rel of ['icon', 'apple-touch-icon']) {
+      const icons = links.filter((link) => link.rel === rel);
+      expect(icons).toHaveLength(1);
+      expect(files).toContain(`../public${icons[0].href}`);
+    }
+  });
 });
