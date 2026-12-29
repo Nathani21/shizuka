@@ -43,8 +43,14 @@ describe('index.html', () => {
 
   it('points only to icons that exist in public/', () => {
     const files = Object.keys(import.meta.glob('../public/*'));
-    const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    expect(icons).toHaveLength(2);
-    for (const icon of icons) expect(files).toContain(`../public${icon}`);
+    const links = [...html.matchAll(/<link\b[^>]*>/g)].map(([tag]) => ({
+      rel: /\srel="([^"]*)"/.exec(tag)?.[1],
+      href: /\shref="([^"]*)"/.exec(tag)?.[1],
+    }));
+    for (const rel of ['icon', 'apple-touch-icon']) {
+      const icons = links.filter((link) => link.rel === rel);
+      expect(icons).toHaveLength(1);
+      expect(files).toContain(`../public${icons[0].href}`);
+    }
   });
 });
