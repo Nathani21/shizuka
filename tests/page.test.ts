@@ -40,4 +40,11 @@ describe('index.html', () => {
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) expect(button).toContain('type="button"');
   });
+
+  it('points only to icons that exist in public/', () => {
+    const files = Object.keys(import.meta.glob('../public/*'));
+    const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    expect(icons).toHaveLength(2);
+    for (const icon of icons) expect(files).toContain(`../public${icon}`);
+  });
 });
