@@ -60,7 +60,7 @@ import { seededRandom } from './random';
 import { canSave, clampPlant, defaultSettings, loadSettings, PLANT_RANGES, saveSettings, type Settings } from './settings';
 import { soundLevels } from './sound';
 import { fitBuffer, screenToPond } from './view';
-import { isSkipped, visitUrl } from './visits';
+import { isSkipped, TOGGLE, visitUrl } from './visits';
 import { buildShades, renderWater } from './water';
 import {
   applyGrade,
@@ -621,6 +621,19 @@ setKoiCount(saved.koi);
 minnows = createMinnows(Math.random, bounds);
 requestAnimationFrame(frame);
 
+/** Whether this browser opted out of the visit count, after flipping that if the address asks to. */
+function optedOut(): boolean {
+  const skipped = isSkipped(window.location.hash, storage);
+  // Clear the request from the address, or a reload would flip the choice back.
+  if (window.location.hash === TOGGLE) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  return skipped;
+}
+
+// Adding it to the address of an open page doesn't reload it.
+window.addEventListener('hashchange', optedOut);
+
 // Count this visit (see visits.ts). It's an image request, so it can't slow or break the pond.
-const visit = visitUrl(window.location.host, document.referrer, isSkipped(window.location.hash, storage));
+const visit = visitUrl(window.location.host, document.referrer, optedOut());
 if (visit) new Image().src = visit;
