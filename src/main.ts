@@ -60,6 +60,7 @@ import { seededRandom } from './random';
 import { canSave, clampPlant, defaultSettings, loadSettings, PLANT_RANGES, saveSettings, type Settings } from './settings';
 import { soundLevels } from './sound';
 import { fitBuffer, screenToPond } from './view';
+import { isSkipped, visitUrl } from './visits';
 import { buildShades, renderWater } from './water';
 import {
   applyGrade,
@@ -619,3 +620,7 @@ showColours();
 setKoiCount(saved.koi);
 minnows = createMinnows(Math.random, bounds);
 requestAnimationFrame(frame);
+
+// Count this visit (see visits.ts). It's an image request, so it can't slow or break the pond.
+const visit = visitUrl(window.location.host, document.referrer, isSkipped(window.location.hash, storage));
+if (visit) new Image().src = visit;

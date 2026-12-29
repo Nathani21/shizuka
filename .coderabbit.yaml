@@ -124,6 +124,12 @@ reviews:
         unsafe-inline, no wildcards, and no new host without a reason in the
         PR. Fullscreen must stay allowed, because Ambient mode uses it. Tests
         in tests/security-headers.test.ts.
+    - path: "src/visits.ts"
+      instructions: >-
+        Pure logic for the visit counter. Must never send more than the
+        project's name, the site a visitor came from (never the page) and a
+        random number, and must count only the live site. Tests in
+        tests/visits.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic

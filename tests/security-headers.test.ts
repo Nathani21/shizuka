@@ -16,7 +16,8 @@ const POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self'",
+  // The visit counter is one image request.
+  "img-src 'self' https://nathani.goatcounter.com",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
