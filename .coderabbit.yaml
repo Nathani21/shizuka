@@ -118,6 +118,12 @@ reviews:
       instructions: >-
         The only file that touches Web Audio. Must only be created from a
         click, tap or key press, and must rest the audio when it's silent.
+    - path: "vercel.json"
+      instructions: >-
+        Security headers for the live site. The policy must stay strict: no
+        unsafe-inline, no wildcards, and no new host without a reason in the
+        PR. Fullscreen must stay allowed, because Ambient mode uses it. Tests
+        in tests/security-headers.test.ts.
     - path: "src/main.ts"
       instructions: >-
         The only file that touches the DOM and canvas. Keep simulation logic
