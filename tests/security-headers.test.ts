@@ -11,13 +11,34 @@ interface Rule {
 const rules = (JSON.parse(vercel) as { headers: Rule[] }).headers;
 const headers = new Map(rules[0].headers.map(({ key, value }) => [key, value]));
 
-/** The policy as a list of allowed sources for each kind of content. */
-const policy = new Map(
-  (headers.get('Content-Security-Policy') ?? '').split(';').map((directive) => {
-    const [name, ...sources] = directive.trim().split(/\s+/);
-    return [name, sources] as const;
-  }),
-);
+/** The whole policy. Anything added to vercel.json must be added here too, on purpose. */
+const POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+];
+
+/** Everything in some HTML that the policy would block for being inline. */
+function inlineCode(markup: string): string[] {
+  const found: string[] = [];
+  const withoutComments = markup.replace(/<!--[\s\S]*?-->/g, '');
+  for (const [, tag, rest] of withoutComments.matchAll(/<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi)) {
+    const attributes = [...rest.matchAll(/([^\s"'/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+))?/g)].map(([, name]) =>
+      name.toLowerCase(),
+    );
+    const name = tag.toLowerCase();
+    if (name === 'style') found.push('<style>');
+    if (name === 'script' && !attributes.includes('src')) found.push('<script>');
+    for (const attribute of attributes) {
+      if (attribute === 'style' || attribute.startsWith('on')) found.push(attribute);
+    }
+  }
+  return found;
+}
 
 describe('security headers', () => {
   it('cover every page and file with one rule', () => {
@@ -25,15 +46,9 @@ describe('security headers', () => {
     expect(rules[0].source).toBe('/(.*)');
   });
 
-  it('block everything by default, and framing, forms and base tags outright', () => {
-    for (const name of ['default-src', 'base-uri', 'form-action', 'frame-ancestors']) {
-      expect(policy.get(name)).toEqual(["'none'"]);
-    }
-  });
-
-  it('only load scripts, styles and images from this site', () => {
-    for (const name of ['script-src', 'style-src', 'img-src']) expect(policy.get(name)).toEqual(["'self'"]);
-    expect(headers.get('Content-Security-Policy')).not.toMatch(/unsafe|\*|data:|http:/);
+  it('allow only what the pond needs, with nothing added', () => {
+    const directives = (headers.get('Content-Security-Policy') ?? '').split(';').map((directive) => directive.trim());
+    expect(directives).toEqual(POLICY);
   });
 
   it('set the other protections', () => {
@@ -53,8 +68,21 @@ describe('security headers', () => {
 
 describe('index.html under the policy', () => {
   it('has no inline scripts, styles or event handlers, which would be blocked', () => {
-    for (const [tag] of html.matchAll(/<script\b[^>]*>/g)) expect(tag).toContain('src="');
-    expect(html).not.toContain('<style');
-    expect(html).not.toMatch(/<[^>]*\s(style|on[a-z]+)=/);
+    expect(inlineCode(html)).toEqual([]);
+  });
+
+  it('would notice inline code however it is written', () => {
+    expect(inlineCode('<script>go()</script>')).toEqual(['<script>']);
+    expect(inlineCode('<script data-src="example">go()</script>')).toEqual(['<script>']);
+    expect(inlineCode('<div style = "color:red">text</div>')).toEqual(['style']);
+    expect(inlineCode('<button onClick="go()">test</button>')).toEqual(['onclick']);
+    expect(inlineCode("<IMG alt='a > b' ONERROR=go()>")).toEqual(['onerror']);
+    expect(inlineCode('<STYLE>p {}</STYLE>')).toEqual(['<style>']);
+  });
+
+  it('does not mistake ordinary markup for inline code', () => {
+    expect(inlineCode('<script type="module" src="/main.ts"></script>')).toEqual([]);
+    expect(inlineCode('<p title="style=x onclick=y" data-style="1">on = off</p>')).toEqual([]);
+    expect(inlineCode('<!-- <script>old()</script> --><br/>')).toEqual([]);
   });
 });
